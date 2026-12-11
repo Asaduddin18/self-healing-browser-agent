@@ -38,6 +38,8 @@ For the local authorization check, run `.venv/bin/python -m chapter2.security_la
 
 For the Chapter 3 Confirm board loop, run `.venv/bin/python -m chapter3.raw_loop` with a scripted choice, or add `--model` with `DEEPSEEK_API_KEY` set. The JSONL trace records permission, action, and verification separately.
 
+Run `.venv/bin/python -m chapter3.evidence_lab` for the local approval and outcome checks. The fixture tests blocked Pay, Delete, and Submit actions, a payment reconciled through Orders, a misleading Saved message followed by an HTTP failure, and a verified CSV download. This run uses scripted choices and makes no model calls.
+
 To rerun Chapter 0, set `DEEPSEEK_API_KEY` and run `.venv/bin/python baseline.py --run` followed by `.venv/bin/python selector_trials.py`. Start with no local `results.csv`. Chapter 0 uses public demo pages and submits only the published test credentials for its demo login.
 
 ## Benchmark data

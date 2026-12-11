@@ -2,9 +2,11 @@
 
 import argparse
 import os
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
+from dataclasses import dataclass
 from pathlib import Path
 from threading import Thread
+from typing import Callable
 
 import tiktoken
 from playwright.sync_api import Error, expect, sync_playwright
@@ -20,6 +22,18 @@ ROOT = Path(__file__).resolve().parents[1]
 GOAL = "Confirm the practice board."
 STEP_LIMIT = 3
 VERIFY_TIMEOUT_MS = 750
+
+
+class ApprovalRequired(BlockedAction):
+    pass
+
+
+@dataclass(frozen=True)
+class Workflow:
+    goal: str
+    authorize: Callable
+    watch: Callable
+    verify: Callable
 
 
 def scripted_choice(snapshot, _body, _row):
@@ -49,7 +63,15 @@ def verify_board(page):
     return ("confirmed", "Confirmed") if page.url == LAB_URL else ("inconclusive", None)
 
 
-def run_loop(page, trace, encoding, choose, capture, *, max_steps=STEP_LIMIT):
+def board_evidence(page, _observed, _capture, _turn):
+    outcome, status = verify_board(page)
+    return outcome, {"board_status": status}
+
+
+BOARD = Workflow(GOAL, authorized_target, lambda _page: nullcontext(None), board_evidence)
+
+
+def run_loop(page, trace, encoding, choose, capture, *, max_steps=STEP_LIMIT, workflow=BOARD):
     if max_steps <= 0:
         raise ValueError("The step limit must be positive")
 
@@ -67,7 +89,7 @@ def run_loop(page, trace, encoding, choose, capture, *, max_steps=STEP_LIMIT):
                 row["entries"] = len(snapshot.entries)
 
             with log("decide", "choose one action from this index") as row:
-                body = model_request(snapshot.text, "thought_first", goal=GOAL, feedback=feedback)
+                body = model_request(snapshot.text, "thought_first", goal=workflow.goal, feedback=feedback)
                 row.update(
                     run_id=capture.run_id, turn=turn, token_encoding=encoding.name,
                     tokens=sum(len(encoding.encode_ordinary(msg["content"])) for msg in body["messages"]),
@@ -77,10 +99,10 @@ def run_loop(page, trace, encoding, choose, capture, *, max_steps=STEP_LIMIT):
             with log("authorize", "check the proposed browser action") as row:
                 row.update(run_id=capture.run_id, turn=turn)
                 try:
-                    target = authorized_target(page, snapshot, plan)
+                    target = workflow.authorize(page, snapshot, plan)
                 except BlockedAction as error:
                     row.update(authorization="blocked", reason=str(error))
-                    if str(error) == "outside_lab":
+                    if isinstance(error, ApprovalRequired) or str(error) == "outside_lab":
                         return "blocked"
                     feedback = "The last proposal was blocked without clicking. Use a fresh indexed choice."
                     continue
@@ -91,22 +113,21 @@ def run_loop(page, trace, encoding, choose, capture, *, max_steps=STEP_LIMIT):
 
             def click_authorized():
                 # The capture wrapper may take time before dispatching the click.
-                authorized_target(page, snapshot, plan).click()
+                workflow.authorize(page, snapshot, plan).click()
 
-            try:
-                capture.stepAndCapture(page, f"raw_act_{turn}", "click the authorized Confirm button", click_authorized)
-                execution = "click_returned"
-            except BlockedAction:
-                return "blocked"
-            except Error:
-                execution = "browser_error"
+            with workflow.watch(page) as observed:
+                try:
+                    capture.stepAndCapture(page, f"raw_act_{turn}", "click the authorized button", click_authorized)
+                    execution = "click_returned"
+                except BlockedAction:
+                    return "blocked"
+                except Error:
+                    execution = "browser_error"
 
-            with log("verify", "check whether the board is confirmed") as row:
-                outcome, status = verify_board(page)
-                row.update(
-                    run_id=capture.run_id, turn=turn, execution=execution,
-                    verification=outcome, board_status=status, goal_reached=outcome == "confirmed",
-                )
+                with log("verify", "check whether the requested outcome happened") as row:
+                    row.update(run_id=capture.run_id, turn=turn, execution=execution)
+                    outcome, evidence = workflow.verify(page, observed, capture, turn)
+                    row.update(evidence, verification=outcome, goal_reached=outcome == "confirmed")
             return outcome  # Do not repeat a click whose effect is uncertain.
     return "step_limit"
 

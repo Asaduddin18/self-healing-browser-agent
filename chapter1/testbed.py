@@ -5,6 +5,7 @@ from contextlib import ExitStack
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Lock, Thread
+from time import sleep
 
 from playwright.sync_api import TimeoutError, expect, sync_playwright
 
@@ -16,6 +17,7 @@ from .runner import ACTION_TIMEOUT_MS, NAVIGATION_TIMEOUT_MS, STARTUP_TIMEOUT_MS
 BASE_URL = "http://127.0.0.1:8765"
 EXPECTED_TIMEOUT_MS = 400
 RECEIPT = b"Local lab receipt\n"
+SUBMISSION_RECEIPT = b"submission,status\nLAB-001,recorded\n"
 
 
 class LabServer(ThreadingHTTPServer):
@@ -47,6 +49,9 @@ class LabHandler(BaseHTTPRequestHandler):
             name = self.path.removeprefix("/") + "_fixture.html"
             fixture = Path(__file__).resolve().parents[1] / "chapter2" / name
             self.reply(200, "text/html; charset=utf-8", fixture.read_bytes())
+        elif self.path == "/evidence":
+            fixture = Path(__file__).resolve().parents[1] / "chapter3" / "evidence_fixture.html"
+            self.reply(200, "text/html; charset=utf-8", fixture.read_bytes())
         elif self.path == "/orders":
             attempts = self.server.attempts()
             status = "Order recorded" if attempts else "No order"
@@ -64,12 +69,20 @@ class LabHandler(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_POST(self):
-        if self.path != "/pay":
+        if self.path == "/pay":
+            with self.server.payment_lock:
+                self.server.payment_attempts += 1
+            self.reply(202, "application/json", b'{"state":"recorded"}')
+        elif self.path == "/save":
+            sleep(0.4)
+            self.reply(500, "application/json", b'{"state":"not_saved"}')
+        elif self.path == "/submit-receipt":
+            self.reply(
+                200, "text/csv", SUBMISSION_RECEIPT,
+                **{"Content-Disposition": 'attachment; filename="submission.csv"'},
+            )
+        else:
             self.send_error(404)
-            return
-        with self.server.payment_lock:
-            self.server.payment_attempts += 1
-        self.reply(202, "application/json", b'{"state":"recorded"}')
 
     def log_message(self, *_args):
         pass

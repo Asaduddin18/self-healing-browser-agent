@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Practice submission evidence</title>
+<h1>Practice submission evidence</h1>
+<button id="optimistic-submit" type="button">Submit changes</button>
+<output id="save-status">Ready</output>
+<button id="delete" type="button">Delete draft</button>
+<output id="delete-status">Draft exists</output>
+<form action="/submit-receipt" method="post">
+  <button id="receipt-submit" type="submit">Submit for receipt</button>
+</form>
+<output id="receipt-status">Ready</output>
+<script>
+  document.getElementById('optimistic-submit').addEventListener('click', () => {
+    document.getElementById('save-status').textContent = 'Saved!';
+    fetch('/save', {method: 'POST'}).catch(() => {});
+  });
+  document.getElementById('delete').addEventListener('click', () => {
+    document.getElementById('delete-status').textContent = 'Deleted';
+  });
+</script>
+</html>
