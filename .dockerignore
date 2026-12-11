@@ -7,3 +7,5 @@
 !chapter2/*.py
 !chapter2/security_fixture.html
 !chapter2/stress_fixture.html
+!chapter3/
+!chapter3/raw_loop.py

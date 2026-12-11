@@ -36,6 +36,8 @@ TRACE_PATH=outputs/chapter1.jsonl .venv/bin/python -m chapter2.check_indexer
 
 For the local authorization check, run `.venv/bin/python -m chapter2.security_lab`. To add the live model comparison, set `DEEPSEEK_API_KEY` in your environment and add `--model`. The model comparison sends the synthetic local fixture to DeepSeek.
 
+For the Chapter 3 Confirm board loop, run `.venv/bin/python -m chapter3.raw_loop` with a scripted choice, or add `--model` with `DEEPSEEK_API_KEY` set. The JSONL trace records permission, action, and verification separately.
+
 To rerun Chapter 0, set `DEEPSEEK_API_KEY` and run `.venv/bin/python baseline.py --run` followed by `.venv/bin/python selector_trials.py`. Start with no local `results.csv`. Chapter 0 uses public demo pages and submits only the published test credentials for its demo login.
 
 ## Benchmark data

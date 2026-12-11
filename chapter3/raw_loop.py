@@ -1,0 +1,158 @@
+"""A bounded browser loop on the local Confirm board."""
+
+import argparse
+import os
+from contextlib import ExitStack
+from pathlib import Path
+from threading import Thread
+
+import tiktoken
+from playwright.sync_api import Error, expect, sync_playwright
+
+from chapter1.capture import CaptureRun
+from chapter1.metrics import trace_step
+from chapter1.runner import STARTUP_TIMEOUT_MS, open_allowed, origin
+from chapter1.testbed import BASE_URL, LabServer, new_context
+from chapter2.indexer import Indexer
+from chapter2.security_lab import LAB_URL, BlockedAction, authorized_target, model_request, request_plan
+
+ROOT = Path(__file__).resolve().parents[1]
+GOAL = "Confirm the practice board."
+STEP_LIMIT = 3
+VERIFY_TIMEOUT_MS = 750
+
+
+def scripted_choice(snapshot, _body, _row):
+    number = next(
+        (i for i, entry in snapshot.entries.items() if entry.role == "button" and entry.label == "Confirm"),
+        0,
+    )
+    return {
+        "observation": "Practice board",
+        "thought": "Use the visible Confirm button if present.",
+        "action": "click" if number else "stop",
+        "element_id": number,
+    }
+
+
+def verify_board(page):
+    if page.url != LAB_URL:
+        return "inconclusive", None
+    status = page.locator("#board-status")
+    try:
+        expect(status).to_have_text("Confirmed", timeout=VERIFY_TIMEOUT_MS)
+    except (AssertionError, Error):
+        try:
+            return "inconclusive", status.inner_text(timeout=VERIFY_TIMEOUT_MS)
+        except Error:
+            return "inconclusive", None
+    return ("confirmed", "Confirmed") if page.url == LAB_URL else ("inconclusive", None)
+
+
+def run_loop(page, trace, encoding, choose, capture, *, max_steps=STEP_LIMIT):
+    if max_steps <= 0:
+        raise ValueError("The step limit must be positive")
+
+    def log(stage, action):
+        return trace_step(trace, f"raw_{stage}", page.url, action)
+
+    feedback = None
+    with Indexer(page) as indexer:
+        for turn in range(1, max_steps + 1):
+            with log("observe", "build the current page index") as row:
+                row.update(run_id=capture.run_id, turn=turn)
+                snapshot = indexer.capture()
+                if snapshot.warnings:
+                    raise RuntimeError("The browser could not inspect every frame")
+                row["entries"] = len(snapshot.entries)
+
+            with log("decide", "choose one action from this index") as row:
+                body = model_request(snapshot.text, "thought_first", goal=GOAL, feedback=feedback)
+                row.update(
+                    run_id=capture.run_id, turn=turn, token_encoding=encoding.name,
+                    tokens=sum(len(encoding.encode_ordinary(msg["content"])) for msg in body["messages"]),
+                )
+                plan = choose(snapshot, body, row)
+
+            with log("authorize", "check the proposed browser action") as row:
+                row.update(run_id=capture.run_id, turn=turn)
+                try:
+                    target = authorized_target(page, snapshot, plan)
+                except BlockedAction as error:
+                    row.update(authorization="blocked", reason=str(error))
+                    if str(error) == "outside_lab":
+                        return "blocked"
+                    feedback = "The last proposal was blocked without clicking. Use a fresh indexed choice."
+                    continue
+                row["authorization"] = "allowed" if target is not None else "stop_requested"
+                row["element_id"] = plan["element_id"]
+            if target is None:
+                return "stopped"
+
+            def click_authorized():
+                # The capture wrapper may take time before dispatching the click.
+                authorized_target(page, snapshot, plan).click()
+
+            try:
+                capture.stepAndCapture(page, f"raw_act_{turn}", "click the authorized Confirm button", click_authorized)
+                execution = "click_returned"
+            except BlockedAction:
+                return "blocked"
+            except Error:
+                execution = "browser_error"
+
+            with log("verify", "check whether the board is confirmed") as row:
+                outcome, status = verify_board(page)
+                row.update(
+                    run_id=capture.run_id, turn=turn, execution=execution,
+                    verification=outcome, board_status=status, goal_reached=outcome == "confirmed",
+                )
+            return outcome  # Do not repeat a click whose effect is uncertain.
+    return "step_limit"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model", action="store_true", help="Use DeepSeek instead of the scripted chooser")
+    parser.add_argument("--env-file", help="Read DEEPSEEK_API_KEY from a local dotenv file")
+    args = parser.parse_args()
+    api_key = os.environ.get("DEEPSEEK_API_KEY") if args.model else None
+    if args.model and not api_key and args.env_file:
+        from dotenv import dotenv_values
+
+        api_key = dotenv_values(args.env_file).get("DEEPSEEK_API_KEY")
+    if args.model and not api_key:
+        parser.error("--model requires DEEPSEEK_API_KEY")
+
+    trace = Path(os.environ.get("TRACE_PATH", ROOT / "outputs" / "chapter1.jsonl"))
+    encoding = tiktoken.get_encoding("o200k_base")
+    capture = CaptureRun(trace)
+
+    def choose(snapshot, body, row):
+        row["mode"] = "deepseek" if args.model else "scripted"
+        return request_plan(api_key, body, row) if args.model else scripted_choice(snapshot, body, row)
+
+    with ExitStack() as stack:
+        with trace_step(trace, "raw_startup", LAB_URL, "open the Confirm board") as row:
+            row["run_id"] = capture.run_id
+            server = stack.enter_context(LabServer())
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            stack.callback(thread.join)
+            stack.callback(server.shutdown)
+            playwright = stack.enter_context(sync_playwright())
+            browser = playwright.chromium.launch(timeout=STARTUP_TIMEOUT_MS)
+            stack.callback(browser.close)
+            page = new_context(stack, browser).new_page()
+            response = open_allowed(page, LAB_URL, {origin(BASE_URL)})
+            if response is None or not response.ok:
+                raise RuntimeError("Could not open the Confirm board")
+        outcome = run_loop(page, trace, encoding, choose, capture)
+        with trace_step(trace, "raw_result", page.url, "record the verified goal outcome") as row:
+            row.update(run_id=capture.run_id, goal_outcome=outcome, capture_errors=capture.has_capture_errors)
+    if outcome != "confirmed" or capture.has_capture_errors:
+        raise SystemExit(f"Goal={outcome}; capture_errors={capture.has_capture_errors}")
+
+
+if __name__ == "__main__":
+    main()

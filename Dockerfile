@@ -10,6 +10,7 @@ COPY chapter1/runner.py chapter1/metrics.py chapter1/testbed.html chapter1/testb
 COPY chapter2/indexer.py chapter2/check_indexer.py ./chapter2/
 COPY chapter2/security_lab.py chapter2/security_fixture.html ./chapter2/
 COPY chapter2/stress_lab.py chapter2/stress_fixture.html ./chapter2/
+COPY chapter3/raw_loop.py ./chapter3/
 
 ENV PYTHONUNBUFFERED=1
 USER pwuser
