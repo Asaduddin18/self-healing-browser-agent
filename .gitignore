@@ -1,0 +1,28 @@
+# Local credentials and browser authentication state
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*storage_state*.json
+*storage-state*.json
+chapter1-storage.json
+cookies.json
+credentials.json
+
+# Browser and benchmark artifacts
+/outputs/
+/failures/
+/work/
+/results.csv
+*.jsonl
+playwright-report/
+test-results/
+
+# Local runtimes and caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store

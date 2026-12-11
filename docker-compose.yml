@@ -1,0 +1,18 @@
+services:
+  runner:
+    build:
+      context: .
+    init: true
+    shm_size: "2gb"
+    user: "${RUNNER_UID:-1000}:${RUNNER_GID:-1000}"
+    environment:
+      HOME: /tmp
+      TRACE_PATH: /traces/chapter1.jsonl
+    volumes:
+      - ./outputs:/traces
+    networks:
+      - lab
+
+networks:
+  lab:
+    internal: true

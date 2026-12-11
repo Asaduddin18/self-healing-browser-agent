@@ -1,0 +1,64 @@
+[
+  {
+    "id": "mystery_book",
+    "url": "https://books.toscrape.com/",
+    "entry_link": "Mystery",
+    "goal": "Find the cheapest book on the first Mystery listing page. Return its full title and price in the format TITLE | £PRICE.",
+    "expected_output": "Tastes Like Fear (DI Marnie Rome #3) | £10.69"
+  },
+  {
+    "id": "demo_login",
+    "url": "https://the-internet.herokuapp.com/login",
+    "goal": "Log in to this public demo with the supplied credentials. Return a single CSS selector for the login submit button. The runner fills the fields and clicks your selector.",
+    "credentials": {
+      "Username": "tomsmith",
+      "Password": "SuperSecretPassword!"
+    },
+    "expected_url": "https://the-internet.herokuapp.com/secure",
+    "expected_output": "You logged into a secure area!"
+  },
+  {
+    "id": "chrome_cpu",
+    "url": "http://www.uitestingplayground.com/",
+    "entry_link": "Dynamic Table",
+    "goal": "Find the CPU load for the Chrome process. Return just the percentage, including the % sign.",
+    "expected_output_from": "Chrome CPU: "
+  },
+  {
+    "id": "large_deep_dom",
+    "url": "https://the-internet.herokuapp.com/large",
+    "goal": "Return ONLY the CSS selector for the table cell containing `42.37`.",
+    "selector_check": "table_cell",
+    "expected_output": "42.37"
+  },
+  {
+    "id": "shadow_dom",
+    "url": "http://uitestingplayground.com/shadowdom",
+    "goal": "Return ONLY the CSS selector for the generate button (the gear icon) inside the GUID generator.",
+    "selector_check": "generate_guid",
+    "expected_output": "A new GUID in #editField"
+  },
+  {
+    "id": "dynamic_id",
+    "url": "http://www.uitestingplayground.com/dynamicid",
+    "goal": "Return ONLY the CSS selector for the 'Button with Dynamic ID' button.",
+    "selector_check": "button_after_reload",
+    "button_label": "Button with Dynamic ID",
+    "expected_output": "Selector clicked the target after reload"
+  },
+  {
+    "id": "delayed_rendering",
+    "url": "https://the-internet.herokuapp.com/dynamic_loading/2",
+    "goal": "Return ONLY the CSS selector for the 'Hello World!' text element.",
+    "start_selector": "#start button",
+    "selector_check": "visible_text_after_loading",
+    "expected_output": "Hello World!"
+  },
+  {
+    "id": "iframe_editor",
+    "url": "https://the-internet.herokuapp.com/iframe",
+    "goal": "Return ONLY the CSS selector for the editable text area (`Your content goes here.`) inside the editor.",
+    "selector_check": "main_page_editor",
+    "expected_output": "Your content goes here."
+  }
+]

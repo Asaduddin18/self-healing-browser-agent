@@ -1,0 +1,43 @@
+# Browser Agent Lab
+
+A browser-agent lab for turning a user goal into a verified browser outcome. It covers a raw HTML baseline, browser execution and evidence capture, and short page representations with guarded actions.
+
+| Chapter | What it tests |
+|---|---|
+| 0 | A raw HTML baseline across eight public demo tasks |
+| 1 | Browser behavior, expected failures, action evidence, and JSONL telemetry |
+| 2 | Indexed page context, token savings, action authorization, and changing pages |
+
+## Run the lab
+
+Run commands from the repository root with Python 3.11 or later.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m playwright install chromium
+mkdir -p outputs
+```
+
+For the isolated Docker checks, use Docker with Compose. Use `docker-compose` if your installation provides the standalone executable.
+
+```sh
+RUNNER_UID="$(id -u)" RUNNER_GID="$(id -g)" docker compose run --build --rm runner
+RUNNER_UID="$(id -u)" RUNNER_GID="$(id -g)" docker compose run --rm runner python -m chapter1.testbed
+RUNNER_UID="$(id -u)" RUNNER_GID="$(id -g)" docker compose run --rm runner python -m chapter2.stress_lab
+```
+
+The public-site token benchmark runs from the host and needs internet access. It makes no model calls.
+
+```sh
+TRACE_PATH=outputs/chapter1.jsonl .venv/bin/python -m chapter2.check_indexer
+.venv/bin/python -m chapter2.benchmark
+```
+
+For the local authorization check, run `.venv/bin/python -m chapter2.security_lab`. To add the live model comparison, set `DEEPSEEK_API_KEY` in your environment and add `--model`. The model comparison sends the synthetic local fixture to DeepSeek.
+
+To rerun Chapter 0, set `DEEPSEEK_API_KEY` and run `.venv/bin/python baseline.py --run` followed by `.venv/bin/python selector_trials.py`. Start with no local `results.csv`. Chapter 0 uses public demo pages and submits only the published test credentials for its demo login.
+
+## Benchmark data
+
+[Chapter 0 baseline metrics](benchmarks/chapter0-baseline.csv) contains timing, token counts, and pass/fail results from 40 historical trials. Raw prompts, failure logs, screenshots, page snapshots, and browser storage are local artifacts.

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Scrollable orders and nested shadow controls</title>
+<style>
+  body { font: 16px system-ui; margin: 1.5rem; }
+  #orders { position: relative; height: 256px; width: 19rem; overflow-y: auto; border: 1px solid; }
+  #slots { position: absolute; inset: 0 0 auto; }
+  #slots button { display: block; width: 100%; height: 32px; }
+</style>
+<h1>Practice orders</h1>
+<div id="orders" data-row-count="100" data-row-height="32" aria-label="Scrollable orders">
+  <div id="spacer" aria-hidden="true"></div>
+  <div id="slots"></div>
+</div>
+<output id="order-status">No order selected</output>
+<h2>Nested widget</h2>
+<div id="outer-widget"></div>
+<div id="closed-widget"></div>
+<output id="widget-status">Ready</output>
+<script>
+  const viewport = document.getElementById('orders');
+  const slots = document.getElementById('slots');
+  const total = Number(viewport.dataset.rowCount);
+  const height = Number(viewport.dataset.rowHeight);
+  const size = Math.floor(viewport.clientHeight / height);
+  document.getElementById('spacer').style.height = `${total * height}px`;
+  const buttons = Array.from({length: size}, (_, slot) => {
+    const button = document.createElement('button');
+    button.id = `order-slot-${slot + 1}`;
+    button.addEventListener('click', () => {
+      document.getElementById('order-status').textContent = `${button.textContent} selected`;
+    });
+    slots.append(button);
+    return button;
+  });
+
+  function render() {
+    const first = Math.min(total - size, Math.floor(viewport.scrollTop / height));
+    slots.style.top = `${first * height}px`;
+    buttons.forEach((button, slot) => {
+      const row = first + slot + 1;
+      button.dataset.row = row;
+      button.textContent = `Order ${String(row).padStart(3, '0')}`;
+    });
+  }
+  viewport.addEventListener('scroll', render);
+  render();
+
+  const outer = document.getElementById('outer-widget').attachShadow({mode: 'open'});
+  outer.innerHTML = '<div id="inner-widget"></div>';
+  const inner = outer.querySelector('#inner-widget').attachShadow({mode: 'open'});
+  inner.innerHTML = '<button id="nested-confirm">Confirm widget</button>';
+  inner.querySelector('#nested-confirm').addEventListener('click', () => {
+    document.getElementById('widget-status').textContent = 'Widget confirmed';
+  });
+
+  const closed = document.getElementById('closed-widget').attachShadow({mode: 'closed'});
+  closed.innerHTML = '<button>Closed widget control</button>';
+</script>
+</html>

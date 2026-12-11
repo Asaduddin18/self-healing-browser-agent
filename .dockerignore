@@ -1,0 +1,9 @@
+**
+!Dockerfile
+!chapter1/
+!chapter1/*.py
+!chapter1/testbed.html
+!chapter2/
+!chapter2/*.py
+!chapter2/security_fixture.html
+!chapter2/stress_fixture.html

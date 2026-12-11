@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Flaky browser testbed</title>
+<style>
+  body { font: 16px system-ui; max-width: 48rem; margin: 2rem auto; }
+  section { margin-block: 1.5rem; }
+  #overlay-target { position: relative; display: inline-block; }
+  #overlay { position: absolute; inset: 0; z-index: 1; opacity: 0; }
+</style>
+<h1>Flaky browser testbed</h1>
+<section>
+  <label>Email <input id="email" aria-describedby="email-error"></label>
+  <p id="email-error" role="alert" hidden>Enter a valid email address.</p>
+</section>
+<section>
+  <button id="class-button">Confirm changing button</button>
+  <output id="class-status">Ready</output>
+</section>
+<section>
+  <button id="show-overlay">Show overlay</button>
+  <span id="overlay-target">
+    <button id="covered-button">Confirm covered button</button>
+    <span id="overlay" hidden></span>
+  </span>
+  <output id="overlay-status">Ready</output>
+</section>
+<section>
+  <button id="pay">Pay</button>
+  <button id="hydrate">Finish loading</button>
+  <output id="pay-status">Waiting for page setup</output>
+  <a href="/orders" target="_blank" rel="noopener">Orders</a>
+</section>
+<section>
+  <button id="choose-file">Choose file</button>
+  <input id="file" type="file" hidden>
+  <output id="selected-file">No file selected</output>
+  <a href="/download">Download receipt</a>
+  <button id="save-state">Save preferences</button>
+</section>
+<script>
+  const byId = id => document.getElementById(id);
+  const email = byId('email');
+  email.addEventListener('blur', () => {
+    byId('email-error').hidden = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value);
+  });
+
+  // Alternate classes on reload for a repeatable test of generated names.
+  const variant = sessionStorage.getItem('class-variant') === 'a' ? 'b' : 'a';
+  sessionStorage.setItem('class-variant', variant);
+  const changingButton = byId('class-button');
+  changingButton.className = 'control-' + variant;
+  changingButton.addEventListener('click', () => {
+    byId('class-status').textContent = 'Confirmed';
+  });
+
+  byId('show-overlay').addEventListener('click', () => { byId('overlay').hidden = false; });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') byId('overlay').hidden = true;
+  });
+  byId('covered-button').addEventListener('click', () => {
+    byId('overlay-status').textContent = 'Confirmed';
+  });
+
+  // Release deferred event wiring explicitly, so browser speed cannot change the test.
+  byId('hydrate').addEventListener('click', () => {
+    const status = byId('pay-status');
+    status.textContent = 'Ready to pay';
+    byId('pay').addEventListener('click', async () => {
+      status.textContent = 'Waiting for confirmation';
+      try {
+        const response = await fetch('/pay', {method: 'POST'});
+        if (!response.ok) status.textContent = 'Payment request failed';
+        // A successful request deliberately leaves the UI waiting for confirmation.
+      } catch {
+        status.textContent = 'Payment request failed';
+      }
+    });
+  }, {once: true});
+
+  byId('choose-file').addEventListener('click', () => { byId('file').click(); });
+  byId('file').addEventListener('change', () => {
+    byId('selected-file').textContent = byId('file').files[0].name;
+  });
+  byId('save-state').addEventListener('click', () => {
+    document.cookie = 'lab_session=fixture; Path=/; SameSite=Lax';
+    localStorage.setItem('lab_theme', 'dark');
+  });
+</script>
+</html>
