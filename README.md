@@ -40,6 +40,8 @@ For the Chapter 3 Confirm board loop, run `.venv/bin/python -m chapter3.raw_loop
 
 Run `.venv/bin/python -m chapter3.evidence_lab` for the local approval and outcome checks. The fixture tests blocked Pay, Delete, and Submit actions, a payment reconciled through Orders, a misleading Saved message followed by an HTTP failure, and a verified CSV download. This run uses scripted choices and makes no model calls.
 
+Run `.venv/bin/python -m chapter3.mini_eval` for the fixed five-case browser regression suite. It uses scripted choices. `outputs/mini-eval.jsonl` records each verdict and the suite pass rate, elapsed time, captured browser action attempts, and locally counted index or prepared prompt tokens. Those token counts measure context size. The run makes zero model calls. Fixture setup actions are excluded from the action count.
+
 To rerun Chapter 0, set `DEEPSEEK_API_KEY` and run `.venv/bin/python baseline.py --run` followed by `.venv/bin/python selector_trials.py`. Start with no local `results.csv`. Chapter 0 uses public demo pages and submits only the published test credentials for its demo login.
 
 ## Benchmark data

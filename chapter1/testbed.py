@@ -110,7 +110,7 @@ def load_fixture(page):
         raise RuntimeError("Could not load the lab page")
 
 
-def check_traps(page, server, trace, capture):
+def check_blur(page, trace, capture):
     with trace_step(trace, "blur_validation", page.url, "fill invalid email and move focus"):
         email = page.get_by_role("textbox", name="Email")
         capture(page, "fill_invalid_email", "fill invalid email", lambda: email.fill("invalid"))
@@ -120,6 +120,9 @@ def check_traps(page, server, trace, capture):
         expect(error).to_be_visible()
         expect(error).to_have_text("Enter a valid email address.")
 
+
+def check_traps(page, server, trace, capture):
+    check_blur(page, trace, capture)
     with trace_step(trace, "changing_class", page.url, "reload and click by role and name") as row:
         button = page.get_by_role("button", name="Confirm changing button")
         before = button.get_attribute("class")
@@ -132,6 +135,11 @@ def check_traps(page, server, trace, capture):
         capture(page, "click_changing_button", "click by role and name", button.click)
         expect(page.locator("#class-status")).to_have_text("Confirmed")
 
+    check_overlay(page, trace, capture)
+    check_payment(page, server, trace, capture)
+
+
+def check_overlay(page, trace, capture):
     with trace_step(trace, "transparent_overlay", page.url, "test click before and after dismissing overlay") as row:
         show_overlay = page.get_by_role("button", name="Show overlay")
         capture(page, "show_overlay", "show the transparent overlay", show_overlay.click)
@@ -155,9 +163,6 @@ def check_traps(page, server, trace, capture):
         capture(page, "dismiss_overlay", "press Escape", lambda: page.keyboard.press("Escape"))
         capture(page, "click_uncovered_button", "click after dismissing the overlay", covered.click)
         expect(page.locator("#overlay-status")).to_have_text("Confirmed")
-
-    check_payment(page, server, trace, capture)
-
 
 def check_payment(page, server, trace, capture):
     pay_url = BASE_URL + "/pay"

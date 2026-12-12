@@ -40,8 +40,14 @@ def count_snapshot(row, snapshot, encoding):
         raise AssertionError(f"Frame inspection warnings: {snapshot.warnings}")
 
 
-def check_stress(page, trace, encoding):
+def check_stress(page, trace, encoding, *, capture=None, include_widget=True):
     target_label = f"Order {TARGET:03d}"
+
+    def act(step, action, execute):
+        if capture is None:
+            return execute()
+        return capture.stepAndCapture(page, step, action, execute)
+
     with trace_step(trace, "stress_load", LAB_URL, "open the local stress fixture"):
         response = open_allowed(page, LAB_URL, {origin(BASE_URL)})
         if response is None or not response.ok:
@@ -60,9 +66,10 @@ def check_stress(page, trace, encoding):
 
         with trace_step(trace, "virtual_scroll", LAB_URL, "scroll the list to the target order") as row:
             viewport = page.locator("#orders")
-            viewport.evaluate("""(list, order) => {
+            scroll = """(list, order) => {
                 list.scrollTop = (order - 1) * Number(list.dataset.rowHeight);
-            }""", TARGET)
+            }"""
+            act("eval_scroll", "scroll to the requested order window", lambda: viewport.evaluate(scroll, TARGET))
             target = page.get_by_role("button", name=target_label, exact=True)
             expect(target).to_be_visible()
             row["scroll_top_px"] = viewport.evaluate("list => list.scrollTop")
@@ -85,9 +92,11 @@ def check_stress(page, trace, encoding):
                 row["superseded_id_rejected"] = True
             else:
                 raise AssertionError("A superseded snapshot should reject all its IDs")
-            target.click()
+            act("eval_select_order", "select the newly indexed order", target.click)
             expect(page.locator("#order-status")).to_have_text(f"{target_label} selected")
 
+        if not include_widget:
+            return
         with trace_step(trace, "nested_shadow", LAB_URL, "resolve and click through two open shadow roots") as row:
             widget_id = require_target(after, "Confirm widget", "nested-confirm")
             row["element_id"] = widget_id

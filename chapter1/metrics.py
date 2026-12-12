@@ -2,8 +2,21 @@
 
 import json
 from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from time import perf_counter
+
+_collector = ContextVar("trace_collector", default=None)
+
+
+@contextmanager
+def collect_steps():
+    records = []
+    token = _collector.set(records)
+    try:
+        yield records
+    finally:
+        _collector.reset(token)
 
 
 def append_record(path: Path, record):
@@ -11,6 +24,9 @@ def append_record(path: Path, record):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as trace:
         trace.write(line)
+    records = _collector.get()
+    if records is not None:
+        records.append(record.copy())
     print(line, end="", flush=True)
 
 

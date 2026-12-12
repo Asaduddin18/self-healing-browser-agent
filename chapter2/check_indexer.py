@@ -27,12 +27,16 @@ def prepare_fixture(page):
         </ul>
         <button id="hidden" hidden>Hidden test button</button>
         <div id="host"></div>
+        <output id="shadow-status">Ready</output>
         <div id="closed-host"></div>
         <iframe title="Outer" srcdoc="{escape(inner, quote=True)}"></iframe>
     """)
     page.evaluate("""() => {
-        document.querySelector('#host').attachShadow({mode: 'open'}).innerHTML =
-            '<button id="shadow-button">Generate</button>';
+        const shadow = document.querySelector('#host').attachShadow({mode: 'open'});
+        shadow.innerHTML = '<button id="shadow-button">Generate</button>';
+        shadow.querySelector('#shadow-button').addEventListener('click', () => {
+            document.querySelector('#shadow-status').textContent = 'Generated';
+        });
         document.querySelector('#closed-host').attachShadow({mode: 'closed'}).innerHTML =
             '<button>Closed test button</button>';
     }""")
