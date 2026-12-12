@@ -139,26 +139,32 @@ def check_traps(page, server, trace, capture):
     check_payment(page, server, trace, capture)
 
 
-def check_overlay(page, trace, capture):
+def check_overlay(page, trace, capture, *, diagnose=None):
     with trace_step(trace, "transparent_overlay", page.url, "test click before and after dismissing overlay") as row:
         show_overlay = page.get_by_role("button", name="Show overlay")
         capture(page, "show_overlay", "show the transparent overlay", show_overlay.click)
         covered = page.get_by_role("button", name="Confirm covered button")
-        intercepts = covered.evaluate("""button => {
-            const rect = button.getBoundingClientRect();
-            return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)?.id === 'overlay';
-        }""")
-        if not intercepts:
-            raise RuntimeError("Overlay did not cover the button's click point")
-        try:
-            capture(
-                page, "click_covered_button", "try to click through the overlay",
-                lambda: covered.click(timeout=EXPECTED_TIMEOUT_MS),
-            )
-        except TimeoutError:
-            row["observed"] = "timeout"
+        if diagnose is not None:
+            feedback = diagnose(covered)
+            if not feedback or feedback["code"] != "obscured" or feedback["blocker"] != "overlay":
+                raise RuntimeError(f"Expected the known dismissible overlay, got {feedback}")
+            row.update(observed="blocked_before_click", aci_feedback=feedback, recovery="press Escape")
         else:
-            raise RuntimeError("The covered button clicked through the overlay")
+            intercepts = covered.evaluate("""button => {
+                const rect = button.getBoundingClientRect();
+                return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)?.id === 'overlay';
+            }""")
+            if not intercepts:
+                raise RuntimeError("Overlay did not cover the button's click point")
+            try:
+                capture(
+                    page, "click_covered_button", "try to click through the overlay",
+                    lambda: covered.click(timeout=EXPECTED_TIMEOUT_MS),
+                )
+            except TimeoutError:
+                row["observed"] = "timeout"
+            else:
+                raise RuntimeError("The covered button clicked through the overlay")
         expect(page.locator("#overlay-status")).to_have_text("Ready")
         capture(page, "dismiss_overlay", "press Escape", lambda: page.keyboard.press("Escape"))
         capture(page, "click_uncovered_button", "click after dismissing the overlay", covered.click)

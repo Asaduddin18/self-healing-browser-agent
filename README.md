@@ -42,6 +42,8 @@ Run `.venv/bin/python -m chapter3.evidence_lab` for the local approval and outco
 
 Run `.venv/bin/python -m chapter3.mini_eval` for the fixed five-case browser regression suite. It uses scripted choices. `outputs/mini-eval.jsonl` records each verdict and the suite pass rate, elapsed time, captured browser action attempts, and locally counted index or prepared prompt tokens. Those token counts measure context size. The run makes zero model calls. Fixture setup actions are excluded from the action count.
 
+Add `--compare` to run the same five cases with and without pre-click feedback. Both runs verify the same outcomes. The feedback variant checks which element would receive the click and dismisses the known practice overlay before sending the click. The comparison row records the pass-rate and action-count deltas.
+
 To rerun Chapter 0, set `DEEPSEEK_API_KEY` and run `.venv/bin/python baseline.py --run` followed by `.venv/bin/python selector_trials.py`. Start with no local `results.csv`. Chapter 0 uses public demo pages and submits only the published test credentials for its demo login.
 
 ## Benchmark data

@@ -1,5 +1,6 @@
 """Run the fixed five-case local browser regression suite."""
 
+import argparse
 import os
 from contextlib import ExitStack
 from functools import partial
@@ -20,15 +21,16 @@ from chapter2.indexer import Indexer
 from chapter2.stress_lab import LAB_URL as STRESS_URL, check_stress
 
 from .evidence_lab import FIXTURE_URL, PAY, SAVE, run_case
+from .aci import click_feedback
 
 ROOT = Path(__file__).resolve().parents[1]
 SUITE = "chapter3-mini-eval-v1"
 
 
-def blur_and_overlay(page, trace, _encoding, capture):
+def blur_and_overlay(page, trace, _encoding, capture, *, diagnose=None):
     load_fixture(page)
     check_blur(page, trace, capture.stepAndCapture)
-    check_overlay(page, trace, capture.stepAndCapture)
+    check_overlay(page, trace, capture.stepAndCapture, diagnose=diagnose)
 
 
 def shadow_and_iframe(page, trace, encoding, capture):
@@ -73,9 +75,10 @@ def verify_payment(browser, trace, encoding, server):
         raise AssertionError("Expected exactly one recorded payment")
 
 
-def run_suite(browser, trace, encoding, server, suite_id):
+def run_suite(browser, trace, encoding, server, suite_id, *, variant="baseline"):
+    blur_check = partial(blur_and_overlay, diagnose=click_feedback) if variant == "aci" else blur_and_overlay
     cases = (
-        ("blur_overlay", BASE_URL + "/", partial(with_page, blur_and_overlay, browser, trace, encoding)),
+        ("blur_overlay", BASE_URL + "/", partial(with_page, blur_check, browser, trace, encoding)),
         ("shadow_iframe", "about:blank", partial(with_page, shadow_and_iframe, browser, trace, encoding)),
         ("virtualized_scroll", STRESS_URL, partial(with_page, virtualized_scroll, browser, trace, encoding)),
         ("pay_timeout", PAY.approval.url, partial(verify_payment, browser, trace, encoding, server)),
@@ -86,7 +89,7 @@ def run_suite(browser, trace, encoding, server, suite_id):
     for name, url, check in cases:
         with collect_steps() as records:
             case_started = perf_counter()
-            result = {"step": "mini_eval_case", "suite": SUITE, "suite_id": suite_id,
+            result = {"step": "mini_eval_case", "suite": SUITE, "suite_id": suite_id, "variant": variant,
                       "action": name, "url": url, "outcome": "pass", "token_encoding": ENCODING,
                       "model_calls": 0}
             try:
@@ -107,6 +110,7 @@ def run_suite(browser, trace, encoding, server, suite_id):
     passed = sum(row["outcome"] == "pass" for row in results)
     summary = {
         "step": "mini_eval_summary", "suite": SUITE, "suite_id": suite_id,
+        "variant": variant,
         "url": BASE_URL, "action": "five-case scripted regression", "model_calls": 0,
         "passed": passed, "total": len(results), "pass_rate": passed / len(results),
         "tokens": sum(row["tokens"] for row in results), "token_encoding": ENCODING,
@@ -118,24 +122,49 @@ def run_suite(browser, trace, encoding, server, suite_id):
     return summary
 
 
-def main():
-    trace = Path(os.environ.get("TRACE_PATH", ROOT / "outputs" / "mini-eval.jsonl"))
-    encoding = tiktoken.get_encoding(ENCODING)
+def run_variant(browser, trace, encoding, variant):
     suite_id = uuid4().hex
     with ExitStack() as stack:
-        with trace_step(trace, "mini_eval_startup", BASE_URL, "start the fixtures and Chromium") as row:
-            row.update(suite=SUITE, suite_id=suite_id)
+        with trace_step(trace, "mini_eval_startup", BASE_URL, "start a fresh fixture server") as row:
+            row.update(suite=SUITE, suite_id=suite_id, variant=variant)
             server = stack.enter_context(LabServer())
             thread = Thread(target=server.serve_forever, daemon=True)
             thread.start()
             stack.callback(thread.join)
             stack.callback(server.shutdown)
-            playwright = stack.enter_context(sync_playwright())
+        return run_suite(browser, trace, encoding, server, suite_id, variant=variant)
+
+
+def compare_results(trace, baseline, aci):
+    with trace_step(trace, "mini_eval_comparison", BASE_URL, "compare ACI against the same five cases") as row:
+        row.update(
+            suite=SUITE, baseline_suite_id=baseline["suite_id"], aci_suite_id=aci["suite_id"],
+            baseline_pass_rate=baseline["pass_rate"], aci_pass_rate=aci["pass_rate"],
+            pass_rate_delta=round(aci["pass_rate"] - baseline["pass_rate"], 6),
+            baseline_steps=baseline["steps"], aci_steps=aci["steps"],
+            step_delta=aci["steps"] - baseline["steps"],
+            suite_latency_delta_ms=round(aci["latency_ms"] - baseline["latency_ms"], 3),
+        )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--compare", action="store_true", help="Run baseline and ACI on the same fixtures")
+    args = parser.parse_args()
+    trace = Path(os.environ.get("TRACE_PATH", ROOT / "outputs" / "mini-eval.jsonl"))
+    encoding = tiktoken.get_encoding(ENCODING)
+    with sync_playwright() as playwright:
+        with trace_step(trace, "mini_eval_browser", BASE_URL, "launch Chromium"):
             browser = playwright.chromium.launch(timeout=STARTUP_TIMEOUT_MS)
-            stack.callback(browser.close)
-        result = run_suite(browser, trace, encoding, server, suite_id)
-    if result["outcome"] != "pass":
-        raise SystemExit(f"Mini-eval: {result['passed']}/{result['total']} passed")
+        try:
+            results = [run_variant(browser, trace, encoding, "baseline")]
+            if args.compare:
+                results.append(run_variant(browser, trace, encoding, "aci"))
+                compare_results(trace, *results)
+        finally:
+            browser.close()
+    if any(result["outcome"] != "pass" for result in results):
+        raise SystemExit("One or more mini-eval cases failed. See the JSONL case records.")
 
 
 if __name__ == "__main__":
