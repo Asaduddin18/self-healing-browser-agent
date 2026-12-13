@@ -17,6 +17,7 @@ from chapter1.runner import STARTUP_TIMEOUT_MS, open_allowed, origin
 from chapter1.testbed import BASE_URL, LabServer, new_context
 from chapter2.indexer import Indexer
 from chapter2.security_lab import LAB_URL, BlockedAction, authorized_target, model_request, request_plan
+from chapter4.memory import DuplicateEffect, WorkingMemory
 from chapter4.stall import StallDetected, StallDetector, state_hash
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,6 +39,7 @@ class Workflow:
     repeat_inconclusive: bool = False
     perception_missing: Callable | None = None
     recover: Callable | None = None
+    effect_id: str | None = None
 
 
 def scripted_choice(snapshot, _body, _row):
@@ -67,7 +69,7 @@ def verify_board(page):
     return ("confirmed", "Confirmed") if page.url == LAB_URL else ("inconclusive", None)
 
 
-def board_evidence(page, _observed, _capture, _turn):
+def board_evidence(page, _observed, _capture, _turn, _memory):
     outcome, status = verify_board(page)
     return outcome, {"board_status": status}
 
@@ -75,13 +77,15 @@ def board_evidence(page, _observed, _capture, _turn):
 BOARD = Workflow(GOAL, authorized_target, lambda _page: nullcontext(None), board_evidence)
 
 
-def run_loop(page, trace, encoding, choose, capture, *, max_steps=STEP_LIMIT, workflow=BOARD):
+def run_loop(page, trace, encoding, choose, capture, *, max_steps=STEP_LIMIT, workflow=BOARD, memory=None):
     if max_steps <= 0:
         raise ValueError("The step limit must be positive")
 
     def log(stage, action):
         return trace_step(trace, f"raw_{stage}", page.url, action)
 
+    memory = WorkingMemory() if memory is None else memory
+    memory.remember_tab("main", page)
     feedback = None
     stall = StallDetector()
     with Indexer(page) as indexer:
@@ -97,10 +101,12 @@ def run_loop(page, trace, encoding, choose, capture, *, max_steps=STEP_LIMIT, wo
                 if missing:
                     row["perception_missing"] = True
             if missing:
+                memory.record_failure("perception", "Target missing from the index")
                 return workflow.recover(page, "perception", capture) if workflow.recover else "inconclusive"
 
             with log("decide", "choose one action from this index") as row:
                 body = model_request(snapshot.text, "thought_first", goal=workflow.goal, feedback=feedback)
+                memory.add_to_request(body)
                 row.update(
                     run_id=capture.run_id, turn=turn, token_encoding=encoding.name,
                     tokens=sum(len(encoding.encode_ordinary(msg["content"])) for msg in body["messages"]),
@@ -113,6 +119,7 @@ def run_loop(page, trace, encoding, choose, capture, *, max_steps=STEP_LIMIT, wo
                     target = workflow.authorize(page, snapshot, plan)
                 except BlockedAction as error:
                     stall.reset()
+                    memory.record_failure("authorization", str(error))
                     row.update(authorization="blocked", reason=str(error))
                     if isinstance(error, ApprovalRequired) or str(error) == "outside_lab":
                         return "blocked"
@@ -125,20 +132,39 @@ def run_loop(page, trace, encoding, choose, capture, *, max_steps=STEP_LIMIT, wo
 
             def click_authorized():
                 # The capture wrapper may take time before dispatching the click.
-                workflow.authorize(page, snapshot, plan).click()
+                live_target = workflow.authorize(page, snapshot, plan)
+                if workflow.effect_id is not None:
+                    try:
+                        memory.begin_effect(workflow.effect_id)
+                    except DuplicateEffect as error:
+                        raise BlockedAction("effect_already_attempted") from error
+                live_target.click()
 
             with workflow.watch(page) as observed:
                 try:
                     capture.stepAndCapture(page, f"raw_act_{turn}", "click the authorized button", click_authorized)
                     execution = "click_returned"
-                except BlockedAction:
+                except BlockedAction as error:
+                    memory.record_failure("authorization", str(error))
                     return "blocked"
                 except Error:
                     execution = "browser_error"
+                    memory.record_failure("execution", "Browser did not confirm click dispatch")
+                else:
+                    memory.resolve("execution")
+                    memory.resolve("authorization")
 
                 with log("verify", "check whether the requested outcome happened") as row:
                     row.update(run_id=capture.run_id, turn=turn, execution=execution)
-                    outcome, evidence = workflow.verify(page, observed, capture, turn)
+                    outcome, evidence = workflow.verify(page, observed, capture, turn, memory)
+                    if workflow.effect_id is not None:
+                        memory.finish_effect(workflow.effect_id, outcome)
+                    if outcome == "confirmed":
+                        memory.resolve("execution")
+                        memory.resolve("verification")
+                    else:
+                        memory.record_failure("verification", outcome)
+                    memory.notes.append(f"Turn {turn} on {page.url}: {execution}, {outcome}")
                     row.update(evidence, verification=outcome, goal_reached=outcome == "confirmed")
 
             try:
@@ -152,8 +178,10 @@ def run_loop(page, trace, encoding, choose, capture, *, max_steps=STEP_LIMIT, wo
                     if outcome == "inconclusive" and execution == "click_returned":
                         stall.raise_if_stalled()
             except StallDetected:
+                memory.record_failure("progress", "The URL and page index stayed unchanged")
                 return workflow.recover(page, "stall", capture) if workflow.recover else "stalled"
             except (Error, RuntimeError):
+                memory.record_failure("progress", "Could not inspect the page after the action")
                 return outcome  # Missing progress evidence cannot justify another click.
             if outcome != "inconclusive" or execution != "click_returned" or not workflow.repeat_inconclusive:
                 return outcome

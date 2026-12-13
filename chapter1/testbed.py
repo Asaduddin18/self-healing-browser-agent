@@ -58,9 +58,10 @@ class LabHandler(BaseHTTPRequestHandler):
         elif self.path == "/orders":
             attempts = self.server.attempts()
             status = "Order recorded" if attempts else "No order"
+            order_id = "LAB-PAY-001" if attempts == 1 else ""
             body = (
                 '<!doctype html><title>Orders</title><h1>Orders</h1>'
-                f'<p role="status" data-attempts="{attempts}">{status}</p>'
+                f'<p role="status" data-attempts="{attempts}" data-order-id="{order_id}">{status}</p>'
             )
             self.reply(200, "text/html; charset=utf-8", body.encode())
         elif self.path == "/download":

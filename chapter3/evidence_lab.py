@@ -19,6 +19,8 @@ from chapter1.runner import STARTUP_TIMEOUT_MS, open_allowed, origin
 from chapter1.testbed import BASE_URL, SUBMISSION_RECEIPT, LabServer, new_context
 from chapter2.security_lab import BlockedAction, validate_plan
 
+from chapter4.memory import WorkingMemory
+
 from .raw_loop import ApprovalRequired, Workflow, run_loop
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -130,7 +132,7 @@ def watch_action(scenario, page):
             page.remove_listener(event, callback)
 
 
-def read_orders(page, capture, turn):
+def read_orders(page, capture, turn, memory):
     def open_orders():
         orders = open_tab(page.context, page.get_by_role("link", name="Orders", exact=True))
         orders.wait_for_url(ORDERS_URL, wait_until="domcontentloaded", timeout=EVIDENCE_TIMEOUT_MS)
@@ -138,11 +140,13 @@ def read_orders(page, capture, turn):
 
     orders = capture.stepAndCapture(page, f"raw_orders_{turn}", "read the Orders confirmation tab",
                                     open_orders, capture_result_page=True)
+    memory.remember_tab(f"orders:{turn}", orders)
     try:
         status = orders.get_by_role("status")
         return {
             "orders_url": orders.url, "orders_status": status.inner_text(),
             "orders_attempts": int(status.get_attribute("data-attempts")),
+            "order_id": status.get_attribute("data-order-id") or None,
         }
     finally:
         orders.close()
@@ -172,13 +176,13 @@ def classify(evidence):
     return "inconclusive"
 
 
-def verify_action(scenario, page, observed, capture, turn):
+def verify_action(scenario, page, observed, capture, turn, memory):
     evidence = {}
     if scenario.request_path and scenario != RECEIPT:
         observed.wait_for("response", observed.http_statuses, lambda response: response.request in observed.requests)
     if scenario == PAY and page.url == scenario.approval.url:
         try:
-            evidence.update(read_orders(page, capture, turn))
+            evidence.update(read_orders(page, capture, turn, memory))
         except (Error, ValueError, TypeError) as error:
             evidence["confirmation_error"] = type(error).__name__
     if scenario == RECEIPT:
@@ -198,7 +202,12 @@ def verify_action(scenario, page, observed, capture, turn):
         post_requests=len(observed.requests), http_statuses=observed.http_statuses,
         response_delays_ms=observed.response_delays_ms, event_errors=observed.event_errors,
     )
-    return classify(evidence), evidence
+    outcome = classify(evidence)
+    if outcome == "confirmed":
+        for name in ("order_id", "receipt_name", "receipt_sha256"):
+            if evidence.get(name):
+                memory.remember_value(name, evidence[name])
+    return outcome, evidence
 
 
 def choose_label(label, snapshot, _body, row):
@@ -224,13 +233,23 @@ def run_case(browser, trace, encoding, scenario, grant, expected):
             partial(authorized_target, scenario, grant),
             partial(watch_action, scenario),
             partial(verify_action, scenario),
+            effect_id=scenario.name,
         )
-        result = run_loop(page, trace, encoding, partial(choose_label, scenario.label), capture, workflow=workflow)
+        memory = WorkingMemory()
+        result = run_loop(page, trace, encoding, partial(choose_label, scenario.label), capture,
+                          workflow=workflow, memory=memory)
         row["result"] = result
         if result != expected or capture.has_capture_errors:
             raise AssertionError(f"Expected {expected}, got {result}; capture errors={capture.has_capture_errors}")
         if expected == "blocked":
+            if scenario.name in memory.effects:
+                raise AssertionError("A blocked action was recorded as dispatched")
             expect(page.locator(scenario.status_selector)).to_have_text(scenario.initial_status)
+        elif memory.effects.get(scenario.name) != ["pending", expected]:
+            raise AssertionError("The action outcome was not preserved")
+        if scenario == PAY and expected == "confirmed":
+            if memory.values.get("order_id") != ["LAB-PAY-001"] or not memory.tabs["orders:1"].is_closed():
+                raise AssertionError("The verified order ID or Orders tab was not preserved")
 
 
 def main():

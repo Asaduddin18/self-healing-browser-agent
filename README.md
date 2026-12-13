@@ -56,6 +56,10 @@ Run `.venv/bin/python -m chapter4.stall_lab` to check the stall detector without
 
 Run `.venv/bin/python -m chapter4.vision_lab` for the numbered-screenshot recovery lab. A healthy turn uses no screenshot; two local recovery cases use the numbered view after a known perception miss or a stall. The default chooses marks by script. Add `--model` with `DEEPSEEK_API_KEY` set, or pass `--env-file path/to/local.env`, to try one vision call for each recovery case. Only screenshots of the local practice fixture go to the model. The trace and screenshots are stored under `outputs/`.
 
+Run `.venv/bin/python -m chapter4.memory_lab` to compare full and compact memory over the same synthetic 24-turn replay. The loop keeps the latest six routine notes and protects attempted effects, failed attempts, active blockers, verified values, and tab references for the duration of the workflow. Protected evidence can still grow. Keep the same memory instance when continuing a workflow in the same process.
+
+Add `--browser` to compare the five scripted cases with a saved Chapter 3 ACI baseline from `chapter3.mini_eval --compare`. By default it reads `outputs/mini-eval.jsonl` and writes to `outputs/memory-lab.jsonl`. Use `--chapter3-log` to select a historical log. The synthetic replay measures long-history token savings. The five-case suite checks browser behavior on short workflows. Both use zero model calls.
+
 To rerun Chapter 0, set `DEEPSEEK_API_KEY` and run `.venv/bin/python baseline.py --run` followed by `.venv/bin/python selector_trials.py`. Start with no local `results.csv`. Chapter 0 uses public demo pages and submits only the published test credentials for its demo login.
 
 ## Benchmark data
