@@ -52,6 +52,8 @@ Add `--compare` to run the same five cases with and without pre-click feedback. 
 
 If the original raw Chapter 0 failure artifacts are locally available, run `.venv/bin/python -m chapter4.error_audit --legacy-dir path/to/failures` for the historical cohort. It does not launch Chromium or call a model.
 
+Run `.venv/bin/python -m chapter4.stall_lab` to check the stall detector without model calls. The harmless no-op fixture stops after two successful clicks with unchanged URL and index. The working control checks that a separately verified success takes precedence over the hash. Records go to `outputs/stall-lab.jsonl`.
+
 To rerun Chapter 0, set `DEEPSEEK_API_KEY` and run `.venv/bin/python baseline.py --run` followed by `.venv/bin/python selector_trials.py`. Start with no local `results.csv`. Chapter 0 uses public demo pages and submits only the published test credentials for its demo login.
 
 ## Benchmark data

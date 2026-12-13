@@ -17,6 +17,7 @@ from chapter1.runner import STARTUP_TIMEOUT_MS, open_allowed, origin
 from chapter1.testbed import BASE_URL, LabServer, new_context
 from chapter2.indexer import Indexer
 from chapter2.security_lab import LAB_URL, BlockedAction, authorized_target, model_request, request_plan
+from chapter4.stall import StallDetected, StallDetector, state_hash
 
 ROOT = Path(__file__).resolve().parents[1]
 GOAL = "Confirm the practice board."
@@ -34,6 +35,7 @@ class Workflow:
     authorize: Callable
     watch: Callable
     verify: Callable
+    repeat_inconclusive: bool = False
 
 
 def scripted_choice(snapshot, _body, _row):
@@ -79,6 +81,7 @@ def run_loop(page, trace, encoding, choose, capture, *, max_steps=STEP_LIMIT, wo
         return trace_step(trace, f"raw_{stage}", page.url, action)
 
     feedback = None
+    stall = StallDetector()
     with Indexer(page) as indexer:
         for turn in range(1, max_steps + 1):
             with log("observe", "build the current page index") as row:
@@ -86,7 +89,8 @@ def run_loop(page, trace, encoding, choose, capture, *, max_steps=STEP_LIMIT, wo
                 snapshot = indexer.capture()
                 if snapshot.warnings:
                     raise RuntimeError("The browser could not inspect every frame")
-                row["entries"] = len(snapshot.entries)
+                before_hash = state_hash(page.url, snapshot.text)
+                row.update(entries=len(snapshot.entries), state_hash=before_hash)
 
             with log("decide", "choose one action from this index") as row:
                 body = model_request(snapshot.text, "thought_first", goal=workflow.goal, feedback=feedback)
@@ -101,6 +105,7 @@ def run_loop(page, trace, encoding, choose, capture, *, max_steps=STEP_LIMIT, wo
                 try:
                     target = workflow.authorize(page, snapshot, plan)
                 except BlockedAction as error:
+                    stall.reset()
                     row.update(authorization="blocked", reason=str(error))
                     if isinstance(error, ApprovalRequired) or str(error) == "outside_lab":
                         return "blocked"
@@ -128,7 +133,24 @@ def run_loop(page, trace, encoding, choose, capture, *, max_steps=STEP_LIMIT, wo
                     row.update(run_id=capture.run_id, turn=turn, execution=execution)
                     outcome, evidence = workflow.verify(page, observed, capture, turn)
                     row.update(evidence, verification=outcome, goal_reached=outcome == "confirmed")
-            return outcome  # Do not repeat a click whose effect is uncertain.
+
+            try:
+                with log("progress", "compare the URL and index after the action") as row:
+                    row.update(run_id=capture.run_id, turn=turn, before_hash=before_hash, verification=outcome)
+                    after = indexer.capture()
+                    if after.warnings:
+                        raise RuntimeError("The browser could not inspect every frame after the action")
+                    after_hash = state_hash(page.url, after.text)
+                    row.update(after_hash=after_hash, unchanged_steps=stall.record(before_hash, after_hash))
+                    if outcome == "inconclusive" and execution == "click_returned":
+                        stall.raise_if_stalled()
+            except StallDetected:
+                return "stalled"
+            except (Error, RuntimeError):
+                return outcome  # Missing progress evidence cannot justify another click.
+            if outcome != "inconclusive" or execution != "click_returned" or not workflow.repeat_inconclusive:
+                return outcome
+            feedback = "The last action did not confirm the requested result. Use a fresh indexed choice."
     return "step_limit"
 
 

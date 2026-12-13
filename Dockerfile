@@ -13,6 +13,7 @@ COPY chapter2/stress_lab.py chapter2/stress_fixture.html ./chapter2/
 COPY chapter3/raw_loop.py ./chapter3/
 COPY chapter3/evidence_lab.py chapter3/evidence_fixture.html ./chapter3/
 COPY chapter3/mini_eval.py chapter3/aci.py ./chapter3/
+COPY chapter4/stall.py chapter4/stall_lab.py ./chapter4/
 
 ENV PYTHONUNBUFFERED=1
 USER pwuser
