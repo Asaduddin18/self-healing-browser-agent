@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Practice board with icon controls</title>
+<style>
+  body { font: 16px system-ui; margin: 32px; }
+  #tools { display: flex; gap: 32px; margin: 32px 0; }
+  #tools > div { display: grid; place-items: center; cursor: pointer; width: 96px; height: 72px; border: 1px solid #888; border-radius: 8px; }
+  svg { width: 42px; height: 42px; fill: none; stroke: #123; stroke-width: 5; }
+</style>
+<h1>Practice board</h1>
+<div id="tools">
+  <div id="vision-reset" tabindex="0"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 10l28 28M38 10L10 38"/></svg></div>
+  <div id="vision-confirm" tabindex="0"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 23l10 11L40 12"/></svg></div>
+</div>
+<button id="vision-continue">Continue</button>
+<output id="vision-status" role="status">Ready</output>
+<script>
+  const statusBox = document.getElementById('vision-status');
+  document.getElementById('vision-confirm').addEventListener('click', () => { statusBox.textContent = 'Confirmed'; });
+  document.getElementById('vision-reset').addEventListener('click', () => { statusBox.textContent = 'Reset'; });
+  document.getElementById('vision-continue').addEventListener('click', () => {});
+</script>
+</html>

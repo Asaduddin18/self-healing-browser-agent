@@ -36,6 +36,8 @@ class Workflow:
     watch: Callable
     verify: Callable
     repeat_inconclusive: bool = False
+    perception_missing: Callable | None = None
+    recover: Callable | None = None
 
 
 def scripted_choice(snapshot, _body, _row):
@@ -91,6 +93,11 @@ def run_loop(page, trace, encoding, choose, capture, *, max_steps=STEP_LIMIT, wo
                     raise RuntimeError("The browser could not inspect every frame")
                 before_hash = state_hash(page.url, snapshot.text)
                 row.update(entries=len(snapshot.entries), state_hash=before_hash)
+                missing = workflow.perception_missing is not None and workflow.perception_missing(page, snapshot)
+                if missing:
+                    row["perception_missing"] = True
+            if missing:
+                return workflow.recover(page, "perception", capture) if workflow.recover else "inconclusive"
 
             with log("decide", "choose one action from this index") as row:
                 body = model_request(snapshot.text, "thought_first", goal=workflow.goal, feedback=feedback)
@@ -145,7 +152,7 @@ def run_loop(page, trace, encoding, choose, capture, *, max_steps=STEP_LIMIT, wo
                     if outcome == "inconclusive" and execution == "click_returned":
                         stall.raise_if_stalled()
             except StallDetected:
-                return "stalled"
+                return workflow.recover(page, "stall", capture) if workflow.recover else "stalled"
             except (Error, RuntimeError):
                 return outcome  # Missing progress evidence cannot justify another click.
             if outcome != "inconclusive" or execution != "click_returned" or not workflow.repeat_inconclusive:

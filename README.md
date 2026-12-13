@@ -54,6 +54,8 @@ If the original raw Chapter 0 failure artifacts are locally available, run `.ven
 
 Run `.venv/bin/python -m chapter4.stall_lab` to check the stall detector without model calls. The harmless no-op fixture stops after two successful clicks with unchanged URL and index. The working control checks that a separately verified success takes precedence over the hash. Records go to `outputs/stall-lab.jsonl`.
 
+Run `.venv/bin/python -m chapter4.vision_lab` for the numbered-screenshot recovery lab. A healthy turn uses no screenshot; two local recovery cases use the numbered view after a known perception miss or a stall. The default chooses marks by script. Add `--model` with `DEEPSEEK_API_KEY` set, or pass `--env-file path/to/local.env`, to try one vision call for each recovery case. Only screenshots of the local practice fixture go to the model. The trace and screenshots are stored under `outputs/`.
+
 To rerun Chapter 0, set `DEEPSEEK_API_KEY` and run `.venv/bin/python baseline.py --run` followed by `.venv/bin/python selector_trials.py`. Start with no local `results.csv`. Chapter 0 uses public demo pages and submits only the published test credentials for its demo login.
 
 ## Benchmark data

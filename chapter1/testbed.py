@@ -52,6 +52,9 @@ class LabHandler(BaseHTTPRequestHandler):
         elif self.path == "/evidence":
             fixture = Path(__file__).resolve().parents[1] / "chapter3" / "evidence_fixture.html"
             self.reply(200, "text/html; charset=utf-8", fixture.read_bytes())
+        elif self.path == "/vision":
+            fixture = Path(__file__).resolve().parents[1] / "chapter4" / "vision_fixture.html"
+            self.reply(200, "text/html; charset=utf-8", fixture.read_bytes())
         elif self.path == "/orders":
             attempts = self.server.attempts()
             status = "Order recorded" if attempts else "No order"
