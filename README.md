@@ -44,6 +44,14 @@ Run `.venv/bin/python -m chapter3.mini_eval` for the fixed five-case browser reg
 
 Add `--compare` to run the same five cases with and without pre-click feedback. Both runs verify the same outcomes. The feedback variant checks which element would receive the click and dismisses the known practice overlay before sending the click. The comparison row records the pass-rate and action-count deltas.
 
+## Chapter 4 failure audit
+
+`.venv/bin/python -m chapter4.error_audit --live` runs a fixed single-turn probe rotation against the local fixtures and public demo pages. Set `DEEPSEEK_API_KEY` first or pass `--env-file path/to/local.env`. The collector stops after 30 classified failures or 72 total attempts by default. It makes at most one model call per attempt and skips the call when the evaluator already proved the target was missing from the initial index. Public-page probes only verify the proposed target. The only attempted click is on the known local overlay fixture.
+
+`outputs/error-audit.jsonl` records each attempt and the exact denominator of the bucket percentages. Unclassified attempts and successful target selections are reported separately. This suite deliberately includes known blockers and measures this fixed rotation. It does not estimate failure frequencies on arbitrary websites.
+
+If the original raw Chapter 0 failure artifacts are locally available, run `.venv/bin/python -m chapter4.error_audit --legacy-dir path/to/failures` for the historical cohort. It does not launch Chromium or call a model.
+
 To rerun Chapter 0, set `DEEPSEEK_API_KEY` and run `.venv/bin/python baseline.py --run` followed by `.venv/bin/python selector_trials.py`. Start with no local `results.csv`. Chapter 0 uses public demo pages and submits only the published test credentials for its demo login.
 
 ## Benchmark data
