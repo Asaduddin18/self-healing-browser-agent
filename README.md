@@ -60,6 +60,10 @@ Run `.venv/bin/python -m chapter4.memory_lab` to compare full and compact memory
 
 Add `--browser` to compare the five scripted cases with a saved Chapter 3 ACI baseline from `chapter3.mini_eval --compare`. By default it reads `outputs/mini-eval.jsonl` and writes to `outputs/memory-lab.jsonl`. Use `--chapter3-log` to select a historical log. The synthetic replay measures long-history token savings. The five-case suite checks browser behavior on short workflows. Both use zero model calls.
 
+Run `.venv/bin/python -m chapter4.modal_lab --pairs 1` to smoke-test recovery from a stalled modal. Add `--model` for the live comparison and set `DEEPSEEK_API_KEY` or pass `--env-file path/to/local.env`. The default four matched pairs per modal type make 16 recovery calls in live mode. Each pair starts in fresh browser contexts with identical modal controls. One arm gets the index and high reasoning effort. The other gets a numbered screenshot with thinking disabled. Arm order and button position alternate between pairs. The recovery guard only permits the close control on the local fixture.
+
+`outputs/modal-lab.jsonl` records recovery verdicts, latency, provider token usage and peak/off-peak cost estimates using the published [DeepSeek Flash rates](https://api-docs.deepseek.com/quick_start/pricing/). Scripted runs check the harness. Live runs compare two recovery strategies that differ in both the evidence and the reasoning setting. Treat the small sample as a check on these fixtures.
+
 To rerun Chapter 0, set `DEEPSEEK_API_KEY` and run `.venv/bin/python baseline.py --run` followed by `.venv/bin/python selector_trials.py`. Start with no local `results.csv`. Chapter 0 uses public demo pages and submits only the published test credentials for its demo login.
 
 ## Benchmark data

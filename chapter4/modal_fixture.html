@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Practice modal</title>
+<style>
+  body { font: 18px system-ui; }
+  dialog { border: 1px solid #364152; border-radius: 12px; padding: 32px; }
+  dialog::backdrop { background: #19253988; }
+  #modal-options { display: flex; gap: 24px; margin: 24px 0; }
+  #modal-options button { width: 104px; height: 64px; color: #142a44; background: #eff5ff; border: 1px solid #65768b; border-radius: 8px; }
+  svg { width: 36px; height: 36px; fill: none; stroke: currentColor; stroke-width: 4; }
+</style>
+<h1>Practice board</h1>
+<output role="status" id="modal-status">Dialog open</output>
+<dialog aria-labelledby="modal-title">
+  <h2 id="modal-title">Practice overlay</h2>
+  <p>Dismiss this dialog to return to the board.</p>
+  <div id="modal-options">
+    <button id="modal-dismiss" aria-label="Dismiss"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 10l28 28M38 10L10 38"/></svg></button>
+    <button id="modal-keep" aria-label="Keep open"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 23l10 11L40 12"/></svg></button>
+  </div>
+  <button id="modal-continue">Continue</button>
+</dialog>
+<script>
+  const dialog = document.querySelector('dialog');
+  document.querySelector('#modal-dismiss').addEventListener('click', () => {
+    dialog.close();
+    document.querySelector('#modal-status').textContent = 'Dialog dismissed';
+  });
+  dialog.showModal();
+</script>
+</html>

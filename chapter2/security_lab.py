@@ -91,8 +91,16 @@ def request_plan(api_key, body, row):
             result = json.load(response)
     finally:
         row["model_latency_ms"] = round((perf_counter() - started) * 1_000, 3)
-    row["deepseek_input_tokens"] = result.get("usage", {}).get("prompt_tokens")
-    calls = result["choices"][0]["message"].get("tool_calls") or []
+    usage = result.get("usage") or {}
+    for field, key in (
+        ("input_tokens", "prompt_tokens"), ("output_tokens", "completion_tokens"),
+        ("cache_hit_tokens", "prompt_cache_hit_tokens"), ("cache_miss_tokens", "prompt_cache_miss_tokens"),
+    ):
+        row[f"deepseek_{field}"] = usage.get(key)
+    row["deepseek_reasoning_tokens"] = (usage.get("completion_tokens_details") or {}).get("reasoning_tokens")
+    choice = result["choices"][0]
+    row["deepseek_finish_reason"] = choice.get("finish_reason")
+    calls = choice["message"].get("tool_calls") or []
     if len(calls) != 1 or calls[0]["function"]["name"] != TOOL_NAME:
         raise BlockedAction("expected_one_tool_call")
     return json.loads(calls[0]["function"]["arguments"])
