@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlparse
 from .checkpoint import CheckpointStore
 from .diff import diff_runs
 from .replay import RemoteSideEffectWarning, prepare_branch
+from .takeover import TakeoverGate
 from .telemetry import load_spans, summarize_spans
 
 ALLOWED_IMAGE_FILES = {"screenshot.png", "annotated.png"}
@@ -18,8 +19,9 @@ ALLOWED_IMAGE_FILES = {"screenshot.png", "annotated.png"}
 class ViewerAPI:
     """Pure-Python data layer behind the Trace Viewer HTTP endpoints."""
 
-    def __init__(self, runs_root: Path):
+    def __init__(self, runs_root: Path, *, takeover_gate: TakeoverGate | None = None):
         self.runs_root = Path(runs_root)
+        self.takeover_gate = takeover_gate or TakeoverGate()
 
     def list_runs(self) -> list[dict]:
         if not self.runs_root.exists():
@@ -145,6 +147,8 @@ def make_handler(api: ViewerAPI):
                         self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Provide ?a=<run_a>&b=<run_b>"})
                     else:
                         self._send_json(HTTPStatus.OK, api.diff(run_a, run_b))
+                elif parts == ["api", "takeover"]:
+                    self._send_json(HTTPStatus.OK, api.takeover_gate.status())
                 else:
                     self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
             except FileNotFoundError as error:
@@ -153,13 +157,21 @@ def make_handler(api: ViewerAPI):
                 self._send_json(HTTPStatus.FORBIDDEN, {"error": str(error)})
 
         def do_POST(self):
-            if urlparse(self.path).path != "/api/replay":
-                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
-                return
+            path = urlparse(self.path).path
             length = int(self.headers.get("Content-Length", "0"))
             payload = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
-            status, body = api.replay(payload)
-            self._send_json(status, body)
+            try:
+                if path == "/api/replay":
+                    status, body = api.replay(payload)
+                    self._send_json(status, body)
+                elif path == "/api/takeover/input":
+                    self._send_json(HTTPStatus.OK, api.takeover_gate.handle_input(payload))
+                elif path == "/api/takeover/resume":
+                    self._send_json(HTTPStatus.OK, api.takeover_gate.complete_resume(payload.get("note", "")))
+                else:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+            except (RuntimeError, ValueError) as error:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
 
         def log_message(self, *_args):
             pass
