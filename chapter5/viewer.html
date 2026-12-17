@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Browser Agent Trace Viewer</title>
+  <style>
+    :root {
+      --bg: #0f1117; --panel: #171a22; --card: #1f2430; --border: #2e3444;
+      --text: #e6e9f2; --muted: #939bb0; --accent: #4d9cff;
+      --ok: #2ecc71; --err: #ff5c5c; --warn: #f5b942;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--border); background: var(--panel); }
+    header h1 { margin: 0; font-size: 16px; font-weight: 600; }
+    .mode-bar { display: flex; gap: 8px; align-items: center; }
+    button, select { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 13px; cursor: pointer; }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); color: #091321; border-color: var(--accent); font-weight: 600; }
+    .layout { display: grid; grid-template-columns: 270px 330px 1fr; height: calc(100vh - 53px); }
+    .col { border-right: 1px solid var(--border); overflow-y: auto; padding: 14px; }
+    .col:last-child { border-right: none; }
+    h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; cursor: pointer; }
+    .card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .pill { font-size: 11px; padding: 2px 7px; border-radius: 999px; font-weight: 600; text-transform: uppercase; }
+    .pill.confirmed, .pill.allowed { background: rgba(46,204,113,.15); color: var(--ok); }
+    .pill.failed, .pill.blocked { background: rgba(255,92,92,.15); color: var(--err); }
+    .pill.inconclusive { background: rgba(245,185,66,.15); color: var(--warn); }
+    .meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .stage-wrap { position: relative; display: inline-block; max-width: 100%; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #000; }
+    .stage-wrap img { display: block; max-width: 100%; height: auto; }
+    .stage-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    pre { background: #10131a; border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-size: 12px; overflow-x: auto; white-space: pre-wrap; }
+    .tabs { display: flex; gap: 6px; margin: 12px 0 8px; }
+    .diff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+    .stat-bar { display: flex; gap: 12px; flex-wrap: wrap; margin: 10px 0; }
+    .stat { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 12px; }
+    .stat strong { display: block; font-size: 15px; margin-top: 2px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Browser Agent Trace Viewer</h1>
+    <div class="mode-bar">
+      <button id="btn-inspect" class="primary">Run Inspector</button>
+      <button id="btn-diff">Side-by-Side Diff</button>
+    </div>
+  </header>
+
+  <div id="inspect-view" class="layout">
+    <div class="col">
+      <h2>Runs</h2>
+      <div id="runs-list"></div>
+    </div>
+    <div class="col">
+      <h2>Timeline Steps</h2>
+      <div id="steps-list"></div>
+    </div>
+    <div class="col">
+      <div class="row">
+        <h2 id="inspector-title">Select a run and step</h2>
+        <div class="mode-bar">
+          <label class="meta"><input type="checkbox" id="toggle-boxes" checked /> Bounding Boxes</label>
+          <button id="btn-replay" class="hidden">Fork &amp; Replay from Step</button>
+        </div>
+      </div>
+      <div id="inspector-body"></div>
+    </div>
+  </div>
+
+  <div id="diff-view" class="hidden" style="padding: 18px 24px;">
+    <div class="row" style="justify-content: flex-start; gap: 12px;">
+      <label class="meta">Run A: <select id="diff-a"></select></label>
+      <label class="meta">Run B: <select id="diff-b"></select></label>
+      <button id="btn-run-diff" class="primary">Compare Runs</button>
+    </div>
+    <div id="diff-results" style="margin-top: 16px;"></div>
+  </div>
+
+  <script>
+    let allRuns = [], currentRun = null, currentStep = null, activeTab = "index";
+
+    async function loadRuns() {
+      const res = await fetch("/api/runs");
+      const data = await res.json();
+      allRuns = data.runs || [];
+      const list = document.getElementById("runs-list");
+      list.innerHTML = allRuns.map(r => `
+        <div class="card ${currentRun?.meta?.run_id === r.run_id ? "active" : ""}" onclick="selectRun('${r.run_id}')">
+          <div class="row">
+            <strong>${r.run_id.slice(0, 10)}</strong>
+            <span class="pill ${r.final_verdict}">${r.final_verdict}</span>
+          </div>
+          <div class="meta">${r.turn_count} turns · ${r.input_tokens} in tok · ${r.duration_ms} ms</div>
+          ${r.parent_run_id ? `<div class="meta">Forked from ${r.parent_run_id.slice(0, 8)} @ step ${r.forked_from_step}</div>` : ""}
+        </div>
+      `).join("");
+
+      const opts = allRuns.map(r => `<option value="${r.run_id}">${r.run_id.slice(0, 10)} (${r.final_verdict})</option>`).join("");
+      document.getElementById("diff-a").innerHTML = opts;
+      document.getElementById("diff-b").innerHTML = opts;
+      if (allRuns.length >= 2) document.getElementById("diff-b").selectedIndex = 1;
+      if (!currentRun && allRuns.length) selectRun(allRuns[0].run_id);
+    }
+
+    async function selectRun(runId) {
+      const res = await fetch(`/api/runs/${runId}`);
+      currentRun = await res.json();
+      currentStep = currentRun.turns[0] || null;
+      renderSteps();
+      renderInspector();
+      loadRuns();
+    }
+
+    function renderSteps() {
+      const list = document.getElementById("steps-list");
+      list.innerHTML = (currentRun?.turns || []).map(t => `
+        <div class="card ${currentStep?.step_number === t.step_number ? "active" : ""}" onclick="selectStep(${t.step_number})">
+          <div class="row">
+            <strong>Step ${t.step_number}</strong>
+            <span class="pill ${t.verify_verdict}">${t.verify_verdict}</span>
+          </div>
+          <div class="meta">Action: ${t.plan?.action || "none"} (${t.plan?.element_id ?? t.plan?.target ?? "-"})</div>
+          <div class="meta">Guard: <span class="pill ${t.guard?.authorization || ""}">${t.guard?.authorization || "n/a"}</span></div>
+        </div>
+      `).join("");
+    }
+
+    function selectStep(num) {
+      currentStep = currentRun.turns.find(t => t.step_number === num);
+      renderSteps();
+      renderInspector();
+    }
+
+    function renderInspector() {
+      const body = document.getElementById("inspector-body");
+      const replayBtn = document.getElementById("btn-replay");
+      if (!currentStep) { body.innerHTML = ""; replayBtn.classList.add("hidden"); return; }
+      replayBtn.classList.remove("hidden");
+      document.getElementById("inspector-title").textContent = `Run ${currentRun.meta.run_id.slice(0, 10)} · Step ${currentStep.step_number}`;
+      const tabContent = activeTab === "index" ? currentStep.index_text
+        : activeTab === "memory" ? JSON.stringify({ working_memory: currentStep.working_memory, ledger: currentRun.ledger }, null, 2)
+        : activeTab === "spans" ? JSON.stringify({ summary: currentRun.span_summary, spans: currentRun.spans }, null, 2)
+        : JSON.stringify({ plan: currentStep.plan, guard: currentStep.guard, verdict: currentStep.verify_verdict, evidence: currentStep.verify_evidence }, null, 2);
+
+      body.innerHTML = `
+        <div class="meta" style="margin-bottom:8px;">URL: ${currentStep.url} · Goal: ${currentStep.goal}</div>
+        <div class="stage-wrap">
+          <img id="step-img" src="${currentStep.screenshot_url}" onload="drawBoxes()" />
+          <canvas id="box-canvas"></canvas>
+        </div>
+        <div class="tabs">
+          <button onclick="setTab('index')" class="${activeTab === 'index' ? 'primary' : ''}">Model Input (index.txt)</button>
+          <button onclick="setTab('memory')" class="${activeTab === 'memory' ? 'primary' : ''}">Memory &amp; Ledger</button>
+          <button onclick="setTab('spans')" class="${activeTab === 'spans' ? 'primary' : ''}">OTel Spans</button>
+          <button onclick="setTab('verdict')" class="${activeTab === 'verdict' ? 'primary' : ''}">Guard &amp; Evidence</button>
+        </div>
+        <pre>${tabContent.replace(/</g, "&lt;")}</pre>
+      `;
+    }
+
+    function setTab(tab) { activeTab = tab; renderInspector(); }
+
+    function drawBoxes() {
+      const img = document.getElementById("step-img");
+      const canvas = document.getElementById("box-canvas");
+      if (!img || !canvas) return;
+      canvas.width = img.naturalWidth || img.width;
+      canvas.height = img.naturalHeight || img.height;
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!document.getElementById("toggle-boxes").checked || !currentStep?.mark_map) return;
+      ctx.lineWidth = 3;
+      ctx.font = "bold 14px monospace";
+      for (const [id, box] of Object.entries(currentStep.mark_map)) {
+        ctx.strokeStyle = "#f8ce24";
+        ctx.strokeRect(box.x, box.y, box.width, box.height);
+        ctx.fillStyle = "#f8ce24";
+        ctx.fillRect(box.x, Math.max(0, box.y - 18), 32, 18);
+        ctx.fillStyle = "#111";
+        ctx.fillText(`[${id}]`, box.x + 3, Math.max(13, box.y - 4));
+      }
+    }
+
+    document.getElementById("toggle-boxes").onchange = drawBoxes;
+    document.getElementById("btn-replay").onclick = async () => {
+      let res = await fetch("/api/replay", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ run_id: currentRun.meta.run_id, from_step: currentStep.step_number })
+      });
+      let data = await res.json();
+      if (res.status === 409 && confirm(data.message + "\n\nProceed with forked branch?")) {
+        res = await fetch("/api/replay", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ run_id: currentRun.meta.run_id, from_step: currentStep.step_number, allow_remote_replay: true })
+        });
+        data = await res.json();
+      }
+      if (res.ok) { alert(`Forked branch ${data.branch_id.slice(0, 10)} (next step ${data.next_step})`); loadRuns(); }
+    };
+
+    document.getElementById("btn-inspect").onclick = () => {
+      document.getElementById("inspect-view").classList.remove("hidden");
+      document.getElementById("diff-view").classList.add("hidden");
+      document.getElementById("btn-inspect").classList.add("primary");
+      document.getElementById("btn-diff").classList.remove("primary");
+    };
+    document.getElementById("btn-diff").onclick = () => {
+      document.getElementById("inspect-view").classList.add("hidden");
+      document.getElementById("diff-view").classList.remove("hidden");
+      document.getElementById("btn-diff").classList.add("primary");
+      document.getElementById("btn-inspect").classList.remove("primary");
+    };
+    document.getElementById("btn-run-diff").onclick = async () => {
+      const a = document.getElementById("diff-a").value;
+      const b = document.getElementById("diff-b").value;
+      const res = await fetch(`/api/diff?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`);
+      const d = await res.json();
+      document.getElementById("diff-results").innerHTML = `
+        <div class="stat-bar">
+          <div class="stat">Verdict Delta<strong>${d.verdict_a} → ${d.verdict_b}</strong></div>
+          <div class="stat">Fork / First Divergence<strong>Step ${d.forked_from_step ?? "-"} / Step ${d.first_diverging_step ?? "none"}</strong></div>
+          <div class="stat">Step Delta<strong>${d.steps_a} → ${d.steps_b} (${d.step_delta >= 0 ? "+" : ""}${d.step_delta})</strong></div>
+          <div class="stat">Input Token Delta<strong>${d.input_tokens_a} → ${d.input_tokens_b} (${d.input_token_delta >= 0 ? "+" : ""}${d.input_token_delta})</strong></div>
+          <div class="stat">Latency Delta<strong>${d.duration_ms_a} → ${d.duration_ms_b} ms</strong></div>
+        </div>
+        ${d.step_pairs.map(p => `
+          <div class="card" style="cursor:default; border-color:${p.diverged ? 'var(--warn)' : 'var(--border)'}">
+            <strong>Step ${p.step} ${p.diverged ? "· DIVERGED" : ""}</strong>
+            <div class="diff-grid">
+              <div><div class="meta">Run A</div><pre>${JSON.stringify(p.a, null, 2)}</pre></div>
+              <div><div class="meta">Run B</div><pre>${JSON.stringify(p.b, null, 2)}</pre></div>
+            </div>
+          </div>
+        `).join("")}
+      `;
+    };
+
+    loadRuns();
+  </script>
+</body>
+</html>
