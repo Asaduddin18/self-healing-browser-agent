@@ -19,7 +19,11 @@ DRAW = """marks => {
     const canvas = document.createElement('canvas');
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
-    canvas.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647';
+    canvas.style.cssText = (
+        'all:initial;position:fixed;inset:0;width:100vw;height:100vh;'
+        + 'margin:0;padding:0;border:0;background:transparent;overflow:visible;'
+        + 'pointer-events:none;z-index:2147483647'
+    );
     const ink = canvas.getContext('2d');
     ink.font = 'bold 15px monospace';
     ink.textBaseline = 'middle';
@@ -35,7 +39,19 @@ DRAW = """marks => {
         ink.fillStyle = '#151515';
         ink.fillText(label, left + 4, top + 10);
     }
-    document.body.append(canvas);
+    // Promote overlay into the browser top layer so marks paint above dialog.showModal().
+    if ('popover' in canvas && typeof canvas.showPopover === 'function') {
+        canvas.popover = 'manual';
+        document.body.append(canvas);
+        try {
+            canvas.showPopover();
+        } catch (_err) {
+            // Fallback already attached to document.body.
+        }
+    } else {
+        const openDialog = document.querySelector('dialog[open]');
+        (openDialog || document.body).append(canvas);
+    }
     return canvas;
 }"""
 
@@ -54,6 +70,20 @@ class NumberedView:
     url: str
     marks: dict
     screenshot: bytes
+
+    def to_mark_map(self) -> dict:
+        """Serialize numbered mark boxes for Chapter 5 CheckpointStore and Trace Viewer."""
+        return {
+            str(num): {
+                "x": mark.box["x"],
+                "y": mark.box["y"],
+                "width": mark.box["width"],
+                "height": mark.box["height"],
+                "frame_url": mark.frame_url,
+                "identity": mark.identity,
+            }
+            for num, mark in self.marks.items()
+        }
 
     def resolve(self, page, number):
         if type(number) is not int or number not in self.marks or page.url != self.url:

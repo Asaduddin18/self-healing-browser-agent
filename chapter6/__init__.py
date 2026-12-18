@@ -1,5 +1,6 @@
 """Chapter 6: Evals, Unit Economics, Deterministic Fast-Paths & the Bitter Lesson."""
 
+from .bitter_lesson import PurePixelCUAPolicy, run_bitter_lesson_benchmark, write_benchmark_csv
 from .eval_runner import EvalRunner, EvalScorecard, HybridPolicy, PolicyDecision, TrialResult
 from .fast_path import CachedStepSkill, FastPathCache, FastPathSelfHealingPolicy
 from .prompt_cache import PrefixCacheAuditor, PrefixCachedHybridPolicy, PromptAssembler, PromptLayout
@@ -28,4 +29,7 @@ __all__ = [
     "CachedStepSkill",
     "FastPathCache",
     "FastPathSelfHealingPolicy",
+    "PurePixelCUAPolicy",
+    "run_bitter_lesson_benchmark",
+    "write_benchmark_csv",
 ]
