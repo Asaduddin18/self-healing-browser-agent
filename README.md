@@ -4,9 +4,13 @@ A browser-agent lab for turning a user goal into a verified browser outcome. It 
 
 | Chapter | What it tests |
 |---|---|
-| 0 | A raw HTML baseline across eight public demo tasks |
+| 0 | A raw HTML baseline across eight public demo tasks (`30/40` passed) |
 | 1 | Browser behavior, expected failures, action evidence, and JSONL telemetry |
-| 2 | Indexed page context, token savings, action authorization, and changing pages |
+| 2 | Indexed page context (`48,791 -> 78` tokens), action authorization, and changing pages |
+| 3 | Agent loop (`Look -> Choose -> Guard -> Act -> Verify`), payment reconciliation, and 5-case regression suite |
+| 4 | Failure audit, stall detection, top-layer numbered vision, memory compaction, and modal recovery |
+| 5 | Crash-safe effect ledgers, turn checkpoints, OTel GenAI spans, Step-N replay, Trace Viewer, and CDP human takeover |
+| 6 | 20-task `pass@1`/`pass^k` eval harness, prefix-stable prompt caching, tiered model routing, deterministic fast-path self-healing, and the 3-way Bitter Lesson benchmark |
 
 ## Run the lab
 
@@ -66,6 +70,33 @@ Run `.venv/bin/python -m chapter4.modal_lab --pairs 1` to smoke-test recovery fr
 
 To rerun Chapter 0, set `DEEPSEEK_API_KEY` and run `.venv/bin/python baseline.py --run` followed by `.venv/bin/python selector_trials.py`. Start with no local `results.csv`. Chapter 0 uses public demo pages and submits only the published test credentials for its demo login.
 
+## Chapter 5 — Durability, Replay, Trace Viewer & Human Takeover
+
+See [chapter5/README.md](chapter5/README.md) for full details. Quick offline checks and Trace Viewer:
+
+```sh
+.venv/bin/python -m chapter5.telemetry_lab
+.venv/bin/python -m chapter5.replay_lab
+.venv/bin/python -m chapter5.viewer_lab
+.venv/bin/python -m chapter5.takeover_lab
+.venv/bin/python -m chapter5.viewer
+```
+
+## Chapter 6 — Evals, Unit Economics, Fast-Paths & the Bitter Lesson
+
+See [chapter6/README.md](chapter6/README.md) for full details and the 3-way benchmark curve. All five verification labs run offline with zero API key:
+
+```sh
+.venv/bin/python -m chapter6.eval_lab
+.venv/bin/python -m chapter6.cache_lab
+.venv/bin/python -m chapter6.router_lab
+.venv/bin/python -m chapter6.fast_path_lab
+.venv/bin/python -m chapter6.bitter_lesson_lab
+```
+
 ## Benchmark data
 
-[Chapter 0 baseline metrics](benchmarks/chapter0-baseline.csv) contains timing, token counts, and pass/fail results from 40 historical trials. Raw prompts, failure logs, screenshots, page snapshots, and browser storage are local artifacts.
+- [Chapter 0 baseline metrics](benchmarks/chapter0-baseline.csv) contains timing, token counts, and pass/fail results from 40 historical trials.
+- [Chapter 6 Bitter Lesson metrics](benchmarks/chapter6-bitter-lesson.csv) compares Pure-Pixel CUA, DOM-First Hybrid, and Hybrid + Deterministic Fast-Path across the 20-task suite.
+
+Raw prompts, failure logs, screenshots, page snapshots, and browser storage remain local under `outputs/`.
