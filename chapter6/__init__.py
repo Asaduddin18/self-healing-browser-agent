@@ -2,6 +2,7 @@
 
 from .eval_runner import EvalRunner, EvalScorecard, HybridPolicy, PolicyDecision, TrialResult
 from .prompt_cache import PrefixCacheAuditor, PrefixCachedHybridPolicy, PromptAssembler, PromptLayout
+from .router import AllFastPolicy, AllReasoningPolicy, ModelRouter, RouteDecision, RoutedHybridPolicy
 from .suite import CATEGORIES, MODEL_PRICING_USD_PER_1M, EvalTask, build_suite
 
 __all__ = [
@@ -18,4 +19,9 @@ __all__ = [
     "PromptLayout",
     "PrefixCacheAuditor",
     "PrefixCachedHybridPolicy",
+    "ModelRouter",
+    "RouteDecision",
+    "AllFastPolicy",
+    "AllReasoningPolicy",
+    "RoutedHybridPolicy",
 ]
