@@ -1,7 +1,8 @@
 """Chapter 6: Evals, Unit Economics, Deterministic Fast-Paths & the Bitter Lesson."""
 
-from .suite import CATEGORIES, MODEL_PRICING_USD_PER_1M, EvalTask, build_suite
 from .eval_runner import EvalRunner, EvalScorecard, HybridPolicy, PolicyDecision, TrialResult
+from .prompt_cache import PrefixCacheAuditor, PrefixCachedHybridPolicy, PromptAssembler, PromptLayout
+from .suite import CATEGORIES, MODEL_PRICING_USD_PER_1M, EvalTask, build_suite
 
 __all__ = [
     "CATEGORIES",
@@ -13,4 +14,8 @@ __all__ = [
     "HybridPolicy",
     "PolicyDecision",
     "TrialResult",
+    "PromptAssembler",
+    "PromptLayout",
+    "PrefixCacheAuditor",
+    "PrefixCachedHybridPolicy",
 ]
