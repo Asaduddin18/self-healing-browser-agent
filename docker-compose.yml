@@ -7,7 +7,7 @@ services:
     user: "${RUNNER_UID:-1000}:${RUNNER_GID:-1000}"
     environment:
       HOME: /tmp
-      TRACE_PATH: /traces/chapter1.jsonl
+      TRACE_PATH: /traces/runtime.jsonl
     volumes:
       - ./outputs:/traces
     networks:
