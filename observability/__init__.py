@@ -1,1 +1,1 @@
-"""Chapter 5: Deterministic checkpointing, observability, replay, and human takeover."""
+"""observability: Deterministic checkpointing, observability, replay, and human takeover."""

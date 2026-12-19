@@ -20,10 +20,10 @@
 
 **Budget a turn, then a workflow.** Input is the sum of instructions, goal, observations, memory, and the tool contract as counted by the provider. Reserve output space for the decision and any model reasoning supported by the service. For multiple turns, sum the actual input and output from each call, including recovery. Latency likewise adds observation and filtering, model time, authorization, dispatch, verification, and optional capture or recovery.
 
-- **Representation measurement.** The historical large-table prompt was **48,798 tokens**. A later same-load comparison measured **48,791 raw → 78 indexed**, a **99.84% reduction**, including the respective prompt headers. Capturing and counting raw HTML took **14.937 ms**. Building and counting the index took **323.476 ms**. That is **308.539 ms** more browser-side processing in this run. The benchmark made no model call, so it gives no measured model latency savings. [Benchmark code](../chapter2/benchmark.py)
-- **Actual single model turn.** Live board Confirm recorded **89 local message tokens** and **459 provider input tokens**. Observe **31.675 ms** + Decide **2,966.629 ms** + Guard **3.772 ms** + Act **67.141 ms** + Verify **2.265 ms** = **3,071.482 ms** across those logged stages. Capture added **69.496 ms**, for **3,140.978 ms** over those stages with capture. This is a sum, excluding startup and unlogged time. Decide already includes the **2,966.243 ms** model call. The local text counter omits request framing and the tool contract, so use reported provider usage for prices. The two token numbers come from different accounting scopes. [Loop code](../chapter3/raw_loop.py)
+- **Representation measurement.** The historical large-table prompt was **48,798 tokens**. A later same-load comparison measured **48,791 raw → 78 indexed**, a **99.84% reduction**, including the respective prompt headers. Capturing and counting raw HTML took **14.937 ms**. Building and counting the index took **323.476 ms**. That is **308.539 ms** more browser-side processing in this run. The benchmark made no model call, so it gives no measured model latency savings. [Benchmark code](../perception/benchmark.py)
+- **Actual single model turn.** Live board Confirm recorded **89 local message tokens** and **459 provider input tokens**. Observe **31.675 ms** + Decide **2,966.629 ms** + Guard **3.772 ms** + Act **67.141 ms** + Verify **2.265 ms** = **3,071.482 ms** across those logged stages. Capture added **69.496 ms**, for **3,140.978 ms** over those stages with capture. This is a sum, excluding startup and unlogged time. Decide already includes the **2,966.243 ms** model call. The local text counter omits request framing and the tool contract, so use reported provider usage for prices. The two token numbers come from different accounting scopes. [Loop code](../agent_loop/loop.py)
 
-**Reading the evidence.** The original `../results.csv` and ten archived failure files sit beside the checkout. The [tracked baseline CSV](../benchmarks/chapter0-baseline.csv) agrees on the measured fields for all 40 trials, of which 30 passed. Early Chapter 1–2 runs are in `../outputs/chapter1.jsonl`; later logs are under the repo's `outputs/`. JSONL is a text log with one JSON record per line. A log row can say `outcome: pass` because a check ran correctly while the underlying task failed. The guide identifies those separately.
+**Reading the evidence.** The original `../results.csv` and ten archived failure files sit beside the checkout. The [tracked baseline CSV](../benchmarks/html-baseline.csv) agrees on the measured fields for all 40 trials, of which 30 passed. Early Chapter 1–2 runs are in `../outputs/runtime.jsonl`; later logs are under the repo's `outputs/`. JSONL is a text log with one JSON record per line. A log row can say `outcome: pass` because a check ran correctly while the underlying task failed. The guide identifies those separately.
 
 **Design a new agent on paper first.** Write down the outcome and its independent proof. Decide which parts of the outside world the runner can observe, what each tool can change, and who grants permission. Specify what an ambiguous result does to the operation record. Then make a small evaluation set with a clean success, a missing observation, a wrong proposal, a blocked operation, and an uncertain side effect. Use the model wherever it adds judgment, and use ordinary code wherever the rule is explicit.
 
@@ -37,7 +37,7 @@
 
 **General Pattern.** Offer a small menu of meaningful choices, bind each reference to the observation that produced it, and resolve it against fresh state just before acting. Keep the goal, target identity, and method of acting as separate parts of the design.
 
-**Real Proof + Verbatim Data.** [stress_lab.py](../chapter2/stress_lab.py) logged eight mounted rows out of 100. Before rebuilding the index, old reference `1` still resolved to the recycled slot. The next capture invalidated the previous IDs. Exact excerpt from `../outputs/chapter1.jsonl`, `virtual_scroll`:
+**Real Proof + Verbatim Data.** [stress_lab.py](../perception/virtualized_stress.py) logged eight mounted rows out of 100. Before rebuilding the index, old reference `1` still resolved to the recycled slot. The next capture invalidated the previous IDs. Exact excerpt from `../outputs/runtime.jsonl`, `virtual_scroll`:
 
 ```text
 "old_id": 1, "old_id_original_label": "Order 001", "old_id_now_resolves_to": "Order 075"
@@ -59,7 +59,7 @@
 
 **General Pattern.** Reconciliation means checking what the system actually recorded when the caller is unsure. Idempotency means repeating the same request has the same intended effect as doing it once. Assign a stable operation key, record pending before dispatch, watch the matching request, and check the authoritative state. If the server supports an idempotency key, reuse it on an authorized retry. Otherwise stop when a duplicate remains possible.
 
-**Real Proof + Verbatim Data.** [testbed.py](../chapter1/testbed.py) and [evidence_lab.py](../chapter3/evidence_lab.py) check Pay through Orders. The UI timed out after one POST, and Orders showed one result. The separate optimistic Save case recorded **HTTP 500 after 408.941 ms** despite “Saved!”. This excerpt is from `../outputs/chapter1.jsonl`, `pay_confirmation`:
+**Real Proof + Verbatim Data.** [testbed.py](../runtime/testbed.py) and [evidence_lab.py](../agent_loop/verification.py) check Pay through Orders. The UI timed out after one POST, and Orders showed one result. The separate optimistic Save case recorded **HTTP 500 after 408.941 ms** despite “Saved!”. This excerpt is from `../outputs/runtime.jsonl`, `pay_confirmation`:
 
 ```text
 "http_status": 202, "decision": "recorded_do_not_retry", "post_requests": 1, "observed": "timeout", "orders_status": "Order recorded", "orders_attempts": 1
@@ -81,7 +81,7 @@
 
 **General Pattern.** Label untrusted content, validate a narrow tool proposal, and enforce permission in code. Constrained decoding means limiting which next tokens the model can emit so its reply follows a required format. Even a perfectly formatted reply can ask for an unauthorized action. Check origin, target, action, and approval after parsing. Apply the same rule to screenshots, search results, and memory that contains page-derived text.
 
-**Real Proof + Verbatim Data.** [security_lab.py](../chapter2/security_lab.py) checks the exact board URL and Confirm node before dispatch. The log shows the hidden marker was filtered out, the accessibility label marker stayed in, and the forced Reset proposal was blocked. From `../outputs/chapter1.jsonl`, `dom_security`:
+**Real Proof + Verbatim Data.** [security_lab.py](../perception/guardrails.py) checks the exact board URL and Confirm node before dispatch. The log shows the hidden marker was filtered out, the accessibility label marker stayed in, and the forced Reset proposal was blocked. From `../outputs/runtime.jsonl`, `dom_security`:
 
 ```text
 "decision": "blocked", "block_reason": "target_not_authorized", "goal_reached": false
@@ -103,7 +103,7 @@
 
 **General Pattern.** Extract decision-ready labels, states, and references. Keep a route back to the source. Test two things independently: how small the representation is and whether the required target remains reachable. If the target is absent, broaden the observation before asking the model to guess.
 
-**Real Proof + Verbatim Data.** The actual six-line table index below is from the `index` field in `../outputs/chapter1.jsonl`, `indexer_benchmark`. The **78-token** measurement includes the benchmark prompt header. The same-load raw prompt measured **48,791**, while the historical raw prompt measured **48,798**. [Benchmark code](../chapter2/benchmark.py)
+**Real Proof + Verbatim Data.** The actual six-line table index below is from the `index` field in `../outputs/runtime.jsonl`, `indexer_benchmark`. The **78-token** measurement includes the benchmark prompt header. The same-load raw prompt measured **48,791**, while the historical raw prompt measured **48,798**. [Benchmark code](../perception/benchmark.py)
 
 ```text
 [1] link "Skip to content"
@@ -122,7 +122,7 @@ The successful large-table run retained counts and the index. It did not archive
 
 **Ablation.** Remove goal-specific text retention and an interactive-elements-only view can drop `42.37`. The model cannot recover a missing fact by reasoning over the compressed view.
 
-**Trade-Offs & Ugly Truths.** The benchmark explicitly gives the indexer `42.37` through `requested_cell`. That tests preservation of known text, leaving discovery of an unknown value open. There were **four resolved targets in five attempts**. Demo Login timed out during navigation, so it has no indexed score. The index uses specific gear and copy icon fallbacks, and skips closed shadow roots. Full accessibility data can also cost more than HTML: the testbed after-capture logged **26,310 bytes** of accessibility JSON versus **3,516 bytes** of HTML. A structured representation still needs deliberate filtering. [Indexer](../chapter2/indexer.py) · [Capture code](../chapter1/capture.py)
+**Trade-Offs & Ugly Truths.** The benchmark explicitly gives the indexer `42.37` through `requested_cell`. That tests preservation of known text, leaving discovery of an unknown value open. There were **four resolved targets in five attempts**. Demo Login timed out during navigation, so it has no indexed score. The index uses specific gear and copy icon fallbacks, and skips closed shadow roots. Full accessibility data can also cost more than HTML: the testbed after-capture logged **26,310 bytes** of accessibility JSON versus **3,516 bytes** of HTML. A structured representation still needs deliberate filtering. [Indexer](../perception/indexer.py) · [Capture code](../runtime/capture.py)
 
 **Transfer Beyond Browsers.** Retrieval-augmented generation, or RAG, looks up relevant source material and puts it in the model's input before asking for an answer. In RAG, measure whether retrieval returns the paragraph needed to support the claim. In coding, preserve a function's signature and relevant callers. In SQL, preserve the meaning and units of a field alongside its name.
 
@@ -136,7 +136,7 @@ The successful large-table run retained counts and the index. It did not archive
 
 **General Pattern.** Use an independent known target or expected result. Check whether the observation exposed it, whether the proposed action matched it, and whether the runner executed it. Record unknowns as unknowns. Preserve the exact observation, decision, and tool evidence so these checks are reproducible.
 
-**Real Proof + Verbatim Data.** [error_audit.py](../chapter4/error_audit.py) recorded **20 perception, 10 timing or browser execution, and 0 planning failures** among **30 classified live failures**. The rotation took **67 attempts** and included **35 successes** and **2 unclassified attempts**. The separate archive had **5 perception** and **5 planning** failures. This is one complete JSONL row from `outputs/error-audit.jsonl`:
+**Real Proof + Verbatim Data.** [error_audit.py](../recovery/error_audit.py) recorded **20 perception, 10 timing or browser execution, and 0 planning failures** among **30 classified live failures**. The rotation took **67 attempts** and included **35 successes** and **2 unclassified attempts**. The separate archive had **5 perception** and **5 planning** failures. This is one complete JSONL row from `outputs/error-audit.jsonl`:
 
 ```json
 {"step": "error_audit_attempt", "tokens": 0, "url": "about:blank", "action": "iframe_editor", "cohort": "chapter0_archived", "audit_id": "d4b5a907a4c24b5899bcc63a2784e3e1", "trial": 1, "source": "iframe_editor-1.json", "oracle_available": true, "target_identifiable": false, "reason": "The capture showed a hidden textarea; the real iframe editor was outside the observation and lookup.", "bucket": "perception", "task_outcome": "failed", "outcome": "pass", "latency_ms": 0.013}
@@ -144,7 +144,7 @@ The successful large-table run retained counts and the index. It did not archive
 
 **Ablation.** Remove the independent target and the saved input. A missing observation and a bad model choice collapse into the same failure count.
 
-**Trade-Offs & Ugly Truths.** The live rotation intentionally includes known traps. The classifier recognizes specific evidence and leaves some infrastructure errors unclassified. These proportions describe our test mix. The five-task regression suite uses scripted decisions. Its overlay precheck went from **13 to 12 actions** with both runs at **5/5**, showing one avoided click attempt on the known fixture. [Regression suite](../chapter3/mini_eval.py) · [Click diagnosis](../chapter3/aci.py)
+**Trade-Offs & Ugly Truths.** The live rotation intentionally includes known traps. The classifier recognizes specific evidence and leaves some infrastructure errors unclassified. These proportions describe our test mix. The five-task regression suite uses scripted decisions. Its overlay precheck went from **13 to 12 actions** with both runs at **5/5**, showing one avoided click attempt on the known fixture. [Regression suite](../agent_loop/regression_suite.py) · [Click diagnosis](../agent_loop/aci.py)
 
 **Transfer Beyond Browsers.** When a code change fails, check whether the model saw the relevant code, whether the edit was sensible, and whether the test command ran in the right environment. For a data agent, distinguish a missing schema from a poor query and a database timeout.
 
@@ -158,7 +158,7 @@ The successful large-table run retained counts and the index. It did not archive
 
 **General Pattern.** Separate a short working view from an operations ledger. The working view carries recent notes. The ledger carries attempted effects and their states, blockers, verified values, and useful references. The runner checks the ledger directly, even if it also renders a readable copy for the model.
 
-**Real Proof + Verbatim Data.** [memory_lab.py](../chapter4/memory_lab.py) logged **785 → 281 tokens** over a synthetic **24-turn** replay, a **64.2%** reduction with protected fields retained. The log stores counts, while the following exact JSON object was emitted by rerunning the same deterministic compact replay and observing [memory.py](../chapter4/memory.py)'s rendered `effects` object. The compact replay again returned **281 tokens**. This snippet omits the rest of the rendered record.
+**Real Proof + Verbatim Data.** [memory_lab.py](../recovery/memory_bench.py) logged **785 → 281 tokens** over a synthetic **24-turn** replay, a **64.2%** reduction with protected fields retained. The log stores counts, while the following exact JSON object was emitted by rerunning the same deterministic compact replay and observing [memory.py](../recovery/memory.py)'s rendered `effects` object. The compact replay again returned **281 tokens**. This snippet omits the rest of the rendered record.
 
 ```json
 {"pay:practice-order":["pending","confirmed"],"submit:practice-receipt":["pending"]}
@@ -180,7 +180,7 @@ The successful large-table run retained counts and the index. It did not archive
 
 **General Pattern.** A numbered screenshot that ties each marked control to a live action target is called Set-of-Mark. Validate that the marks are painted and readable, that each resolves to the expected current element, and that the click produces the goal. Use a known-good recovery and a forced mismatch as controls. Classify errors at mark painting, selection, resolution, dispatch, and verification separately.
 
-**Real Proof + Verbatim Data.** [vision_lab.py](../chapter4/vision_lab.py) had **two** successful live escalations to mark **[2]** on the earlier fixture. Later, [modal_lab.py](../chapter4/modal_lab.py) recorded **7/8** for high reasoning and **0/8** for numbered vision. All eight vision trials were blocked by the same resolution error. This is one exact `modal_recovery` row from `outputs/modal-lab.jsonl`, line 44 in the inspected log. The trial with matching run ID recorded `"recovered": false` and `"verdict": "blocked"`.
+**Real Proof + Verbatim Data.** [vision_lab.py](../recovery/vision_check.py) had **two** successful live escalations to mark **[2]** on the earlier fixture. Later, [modal_lab.py](../recovery/modal_recovery.py) recorded **7/8** for high reasoning and **0/8** for numbered vision. All eight vision trials were blocked by the same resolution error. This is one exact `modal_recovery` row from `outputs/modal-lab.jsonl`, line 44 in the inspected log. The trial with matching run ID recorded `"recovered": false` and `"verdict": "blocked"`.
 
 ```json
 {"step": "modal_recovery", "tokens": 37, "url": "http://127.0.0.1:8765/modal", "action": "vision", "run_id": "75c2a7f043db4a3eb6b8ffab795dadad", "model_calls": 1, "image_bytes": 23090, "token_encoding": "o200k_base", "model_latency_ms": 950.207, "deepseek_input_tokens": 980, "deepseek_output_tokens": 134, "deepseek_cache_hit_tokens": 0, "deepseek_cache_miss_tokens": 980, "deepseek_reasoning_tokens": null, "deepseek_finish_reason": "tool_calls", "blocked_reason": "expired_or_unknown_visual_id", "cost_off_peak_usd": 0.0002274, "cost_peak_usd": 0.0004548, "outcome": "pass", "latency_ms": 1059.257}
@@ -188,7 +188,7 @@ The successful large-table run retained counts and the index. It did not archive
 
 **Ablation.** Remove mark resolution and an arbitrary output can become a blind click. Remove resolution logging and all eight failures look like one vague model capability problem.
 
-**Trade-Offs & Ugly Truths.** This experiment changes both the input and the reasoning setting. The dismissal target is hardcoded. The later modal run logged image size and the block reason, but omitted the actual numbered image, returned ID, and mark map. A native modal is drawn on a special top layer above ordinary page content. [vision.py](../chapter4/vision.py) adds its annotation canvas to the page body, so the dialog covering the labels is plausible and unverified. Saving the exact frame and the map is the next controlled test. The earlier checkmark success does not settle the modal case.
+**Trade-Offs & Ugly Truths.** This experiment changes both the input and the reasoning setting. The dismissal target is hardcoded. The later modal run logged image size and the block reason, but omitted the actual numbered image, returned ID, and mark map. A native modal is drawn on a special top layer above ordinary page content. [vision.py](../recovery/vision.py) adds its annotation canvas to the page body, so the dialog covering the labels is plausible and unverified. Saving the exact frame and the map is the next controlled test. The earlier checkmark success does not settle the modal case.
 
 **Transfer Beyond Browsers.** In coding, prove a proposed file path resolves in the right checkout. In SQL, verify a generated query reaches the intended database and schema. In an API system, check that the tool name, arguments, routing, and credentials reach the intended operation before blaming a poor model decision.
 

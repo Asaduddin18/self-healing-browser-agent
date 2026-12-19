@@ -38,7 +38,7 @@ class StepSpec:
 
 @dataclass(frozen=True)
 class EvalTask:
-    """One reproducible browser workflow task in the Chapter 6 suite."""
+    """One reproducible browser workflow task in the evals suite."""
 
     task_id: str
     title: str
@@ -94,7 +94,7 @@ def _step(
 
 
 def build_suite() -> list[EvalTask]:
-    """Return the fixed 20-task Chapter 6 browser evaluation suite (5 per category)."""
+    """Return the fixed 20-task evals browser evaluation suite (5 per category)."""
     tasks = [
         # --- Category 1: core_dom (5 tasks) ---
         EvalTask(

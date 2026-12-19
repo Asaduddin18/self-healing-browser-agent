@@ -1,4 +1,4 @@
-"""Milestone 4 lab: verify 4-pass fast-path self-healing lifecycle and 10-run amortized economics."""
+"""Fast-path self-healing benchmark: verify 4-pass fast-path self-healing lifecycle and 10-run amortized economics."""
 
 from dataclasses import replace
 from pathlib import Path
@@ -93,7 +93,7 @@ def main():
     )
 
     print(
-        f"Milestone 4 PASS | warm_llm_calls={p2.llm_calls} | drift_heal_llm_calls={p3.llm_calls} | "
+        f"FAST-PATH PASS | warm_llm_calls={p2.llm_calls} | drift_heal_llm_calls={p3.llm_calls} | "
         f"post_heal_llm_calls={p4.llm_calls} | amortized_10run_cost=${fp_card.cost_per_success_usd:.5f} "
         f"(-{amortized_drop_pct}%) | probe_fp_spans={len(fp_spans)} | orphans={probe_trial.orphan_spans}"
     )

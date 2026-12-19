@@ -1,4 +1,4 @@
-"""Milestone 5 lab: verify Ch4 top-layer vision fix and run the 3-way Bitter Lesson benchmark."""
+"""Architecture benchmark: verify Ch4 top-layer vision fix and run the 3-way Bitter Lesson benchmark."""
 
 from pathlib import Path
 
@@ -66,7 +66,7 @@ def main():
         )
 
     print(
-        f"Milestone 5 PASS | vision_top_layer_fix=True | mark_map_keys={list(mark_map.keys())} | "
+        f"ARCHITECTURE BENCH PASS | vision_top_layer_fix=True | mark_map_keys={list(mark_map.keys())} | "
         f"pixel_pass@1={pixel.pass_at_1:.1%} (${pixel.cost_per_success_usd:.5f}) | "
         f"hybrid_pass@1={hybrid.pass_at_1:.1%} (${hybrid.cost_per_success_usd:.5f}, {hybrid_vs_pixel_x}x cheaper) | "
         f"fast_path_10run=${fast_path.cost_per_success_usd:.5f} ({fp_vs_pixel_x}x cheaper) | "

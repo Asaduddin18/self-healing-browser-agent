@@ -24,7 +24,7 @@
 2. **Scenario → failure.** A rich-text editor lives inside an iframe, while the outer page exposes a hidden backing field.
 3. **Why.** An iframe owns a separate document. Reloads also change identifiers, and delayed content can appear after observation.
 4. **Solution model.** Test selectors across reloads, check delayed outcomes after rendering, and make document scope explicit.
-5. **Evidence & loop fit.** Reload and delayed rendering passed **5/5 each**. Parent-page iframe lookup passed **0/5**. The full [baseline](../benchmarks/chapter0-baseline.csv) was **30/40**. **Look** needs the right scope and moment.
+5. **Evidence & loop fit.** Reload and delayed rendering passed **5/5 each**. Parent-page iframe lookup passed **0/5**. The full [baseline](../benchmarks/html-baseline.csv) was **30/40**. **Look** needs the right scope and moment.
 
 ## Chapter 1 · Milestone 1 — Control the browser environment
 

@@ -1,4 +1,4 @@
-"""Evaluation harness wired to Chapter 5 CheckpointStore and SpanTracer."""
+"""Evaluation harness wired to observability CheckpointStore and SpanTracer."""
 
 import base64
 import csv
@@ -15,7 +15,7 @@ from observability.telemetry import SpanTracer, load_spans, summarize_spans
 
 from .suite import CATEGORIES, MODEL_PRICING_USD_PER_1M, EvalTask, StepSpec
 
-# Valid 1x1 dark PNG so offline eval runs still open cleanly in Chapter 5 Trace Viewer.
+# Valid 1x1 dark PNG so offline eval runs still open cleanly in Trace Viewer.
 _STUB_PNG_BYTES = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 )
@@ -57,7 +57,7 @@ class PolicyDecision:
 
 
 class HybridPolicy:
-    """Default DOM-first hybrid policy used as the Milestone 1 evaluation baseline."""
+    """Default DOM-first hybrid policy used as the default uncached baseline."""
 
     name = "dom_hybrid_baseline"
 
@@ -118,7 +118,7 @@ class TrialResult:
 
 @dataclass
 class EvalScorecard:
-    """Aggregated Chapter 6 evaluation scorecard across tasks and trials."""
+    """Aggregated evals evaluation scorecard across tasks and trials."""
 
     policy_name: str
     task_count: int
@@ -144,7 +144,7 @@ class EvalScorecard:
 
 
 class EvalRunner:
-    """Executes an EvalTask list across k trials, emitting optional Chapter 5 runs."""
+    """Executes an EvalTask list across k trials, emitting optional observability runs."""
 
     def __init__(self, runs_root: Path | None = None, *, record_runs: bool = False):
         self.runs_root = Path(runs_root) if runs_root else None

@@ -1,4 +1,4 @@
-"""Chapter 6: Evals, Unit Economics, Deterministic Fast-Paths & the Bitter Lesson."""
+"""Evaluation engine, unit economics, deterministic fast-paths, and architecture benchmarks."""
 
 from .bitter_lesson import PurePixelCUAPolicy, run_bitter_lesson_benchmark, write_benchmark_csv
 from .eval_runner import EvalRunner, EvalScorecard, HybridPolicy, PolicyDecision, TrialResult

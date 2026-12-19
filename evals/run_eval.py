@@ -1,4 +1,4 @@
-"""Milestone 1 lab: run the 20-task evaluation suite and verify scorecard + Trace Viewer integration."""
+"""Evaluation check: run the 20-task evaluation suite and verify scorecard + Trace Viewer integration."""
 
 import argparse
 from pathlib import Path
@@ -13,7 +13,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--trials", type=int, default=3, help="Trials per task (for pass^k consistency)")
     parser.add_argument("--category", choices=CATEGORIES, default=None, help="Optional single category filter")
-    parser.add_argument("--record-runs", action="store_true", help="Record full Chapter 5 checkpoints for all trials")
+    parser.add_argument("--record-runs", action="store_true", help="Record full turn checkpoints for all trials")
     parser.add_argument("--out", type=Path, default=ROOT / "outputs" / "evals_eval.json")
     args = parser.parse_args()
 
@@ -26,7 +26,7 @@ def main():
     policy = HybridPolicy()
     scorecard = runner.run_suite(tasks, policy, trials=args.trials)
 
-    # Always verify Chapter 5 CheckpointStore + SpanTracer integration on at least one recorded run.
+    # Always verify CheckpointStore + SpanTracer integration on at least one recorded run.
     probe_runner = EvalRunner(runs_root=runs_root, record_runs=True)
     probe_trial = probe_runner.run_trial(tasks[0], policy, trial_index=1)
     assert probe_trial.run_id is not None, "Expected recorded run_id"
@@ -49,7 +49,7 @@ def main():
     assert scorecard.pass_pow_k == 1.0, f"Expected 100% pass^{args.trials}, got {scorecard.pass_pow_k}"
 
     print(
-        f"Milestone 1 PASS | tasks={scorecard.task_count} | trials={scorecard.total_trials} | "
+        f"EVAL PASS | tasks={scorecard.task_count} | trials={scorecard.total_trials} | "
         f"pass@1={scorecard.pass_at_1:.1%} | pass^{args.trials}={scorecard.pass_pow_k:.1%} | "
         f"cost_per_success=${scorecard.cost_per_success_usd:.5f} | p50_ms={scorecard.p50_latency_ms} | "
         f"probe_run={probe_trial.run_id} | probe_spans={probe_trial.span_count} | orphans={probe_trial.orphan_spans}"

@@ -72,7 +72,7 @@ class NumberedView:
     screenshot: bytes
 
     def to_mark_map(self) -> dict:
-        """Serialize numbered mark boxes for Chapter 5 CheckpointStore and Trace Viewer."""
+        """Serialize numbered mark boxes for CheckpointStore and Trace Viewer."""
         return {
             str(num): {
                 "x": mark.box["x"],

@@ -7,7 +7,7 @@
 *.pfx
 *storage_state*.json
 *storage-state*.json
-chapter1-storage.json
+*-storage.json
 cookies.json
 credentials.json
 

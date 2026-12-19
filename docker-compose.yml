@@ -11,8 +11,8 @@ services:
     volumes:
       - ./outputs:/traces
     networks:
-      - lab
+      - isolated
 
 networks:
-  lab:
+  isolated:
     internal: true

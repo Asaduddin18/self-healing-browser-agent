@@ -1,4 +1,4 @@
-"""Milestone 2 acceptance check: OpenTelemetry GenAI span hierarchy and reconciliation."""
+"""Telemetry acceptance check: OpenTelemetry GenAI span hierarchy and reconciliation."""
 
 from pathlib import Path
 from uuid import uuid4
@@ -71,7 +71,7 @@ def main():
         raise AssertionError(f"Expected blocked guard ERROR span, got {summary['error_spans']}")
 
     print(
-        f"Milestone 2 PASS | run_id={run_id} | spans={summary['span_count']} | "
+        f"TELEMETRY PASS | run_id={run_id} | spans={summary['span_count']} | "
         f"orphans={summary['orphan_count']} | input_tokens={summary['input_tokens']} | "
         f"output_tokens={summary['output_tokens']} | error_spans={summary['error_spans']}"
     )

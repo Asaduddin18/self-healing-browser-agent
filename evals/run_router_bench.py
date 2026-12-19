@@ -1,4 +1,4 @@
-"""Milestone 3 lab: compare all-fast, all-reasoning, and signal-routed policies on the 20-task suite."""
+"""Tiered-router benchmark: compare all-fast, all-reasoning, and signal-routed policies on the 20-task suite."""
 
 from pathlib import Path
 
@@ -69,7 +69,7 @@ def main():
     print(f"\nRouted escalation breakdown: {routed_policy.escalation_counts}")
     print(f"All-fast failure taxonomy  : {fast_card.failure_taxonomy}")
     print(
-        f"Milestone 3 PASS | routed_pass@1={routed_card.pass_at_1:.1%} | "
+        f"ROUTER BENCH PASS | routed_pass@1={routed_card.pass_at_1:.1%} | "
         f"fast_share={routed_policy.fast_turn_share:.1%} | "
         f"cost_drop_vs_reasoning=-{cost_drop_pct}% | p50_latency_drop=-{lat_drop_pct}% | "
         f"probe_tiers={tiers} | orphans={probe_trial.orphan_spans}"

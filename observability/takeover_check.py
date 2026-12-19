@@ -1,4 +1,4 @@
-"""Milestone 6 acceptance check: PAUSE_FOR_HUMAN, CDP screencast/input bridge, and safe resume."""
+"""Takeover acceptance check: PAUSE_FOR_HUMAN, CDP screencast/input bridge, and safe resume."""
 
 import json
 from pathlib import Path
@@ -112,7 +112,7 @@ def main():
         assert "Input.dispatchMouseEvent" in methods and "Input.insertText" in methods and "Page.stopScreencast" in methods
 
         print(
-            f"Milestone 6 PASS | cdp_calls={len(cdp.calls)} | frame_received=True | "
+            f"TAKEOVER PASS | cdp_calls={len(cdp.calls)} | frame_received=True | "
             f"cookie_persisted=True | effects={memory.effects} | dup_blocked={dup_blocked}"
         )
 

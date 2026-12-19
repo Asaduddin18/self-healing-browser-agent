@@ -1,4 +1,4 @@
-"""Milestone 2 lab: compare naive vs. prefix-stable prompt caching on 15-turn trace and 20-task suite."""
+"""Prompt-cache benchmark: compare naive vs. prefix-stable prompt caching on 15-turn trace and 20-task suite."""
 
 from pathlib import Path
 
@@ -127,7 +127,7 @@ def main():
     )
 
     print(
-        f"Milestone 2 PASS | replay_warm_stability={stable_15['warm_prefix_stability']:.1%} | "
+        f"CACHE BENCH PASS | replay_warm_stability={stable_15['warm_prefix_stability']:.1%} | "
         f"replay_cache_hit={stable_15['overall_cache_hit_ratio']:.1%} | "
         f"replay_input_cost_drop=-{input_cost_reduction}% | "
         f"suite_cache_hit={suite_cache_ratio:.1%} | "

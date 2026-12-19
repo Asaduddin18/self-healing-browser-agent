@@ -1,4 +1,4 @@
-"""Milestone 3 acceptance check: rewind to Step N, block unsafe replay, preserve ledger."""
+"""Replay acceptance check: rewind to Step N, block unsafe replay, preserve ledger."""
 
 import json
 from pathlib import Path
@@ -88,7 +88,7 @@ def main():
         assert blocked_dup, "Forked branch must still block duplicate Pay"
 
         print(
-            f"Milestone 3 PASS | parent={parent.run_id[:8]} | safe_branch={safe_branch.store.run_id[:8]} "
+            f"REPLAY PASS | parent={parent.run_id[:8]} | safe_branch={safe_branch.store.run_id[:8]} "
             f"(next_step={safe_branch.next_step}) | remote_warning_fired={warned} | "
             f"fork_blocked_duplicate_pay={blocked_dup}"
         )

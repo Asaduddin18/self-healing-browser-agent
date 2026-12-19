@@ -1,4 +1,4 @@
-"""Milestone 1 acceptance check: turn checkpoints + crash-safe durable ledger."""
+"""Checkpoint acceptance check: turn checkpoints + crash-safe durable ledger."""
 
 import os
 from contextlib import ExitStack
@@ -129,7 +129,7 @@ def main():
                 server_attempts=server.attempts(),
             )
             print(
-                f"Milestone 1 PASS | run_id={run_id} | turns={turns} | "
+                f"CHECKPOINT PASS | run_id={run_id} | turns={turns} | "
                 f"reloaded_effects={reloaded_memory.effects} | blocked_duplicate={blocked_duplicate} | "
                 f"server_attempts={server.attempts()}"
             )

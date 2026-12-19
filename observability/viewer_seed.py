@@ -139,7 +139,7 @@ def main():
     assert status_ok == 200 and body_ok["next_step"] == 3
 
     print(
-        f"Milestones 4 & 5 PASS | parent={parent_id[:8]} | branch={branch_id[:8]} | "
+        f"VIEWER & DIFF PASS | parent={parent_id[:8]} | branch={branch_id[:8]} | "
         f"first_diverge=step_{diff['first_diverging_step']} | verdict={diff['verdict_a']}->{diff['verdict_b']} | "
         f"input_token_delta={diff['input_token_delta']} | replay_guard_409=True"
     )

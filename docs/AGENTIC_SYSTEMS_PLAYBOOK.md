@@ -218,6 +218,6 @@ Start with one replayable failure and the smallest trace that distinguishes its 
 
 ### Evidence Index
 
-- **Baseline and observation** — [Tracked baseline](../benchmarks/chapter0-baseline.csv), original `../results.csv`, and early `../outputs/chapter1.jsonl` (`indexer_benchmark`, `dom_security`, `pay_confirmation`, `virtual_scroll`).
-- **Live turn and verification** — `outputs/chapter1.jsonl` (`raw_observe` through `raw_verify`, plus `evidence_case)) and `outputs/mini-eval.jsonl` for the fixed suite.
+- **Baseline and observation** — [Tracked baseline](../benchmarks/html-baseline.csv), original `../results.csv`, and early `../outputs/runtime.jsonl` (`indexer_benchmark`, `dom_security`, `pay_confirmation`, `virtual_scroll`).
+- **Live turn and verification** — `outputs/runtime.jsonl` (`raw_observe` through `raw_verify`, plus `evidence_case)) and `outputs/mini-eval.jsonl` for the fixed suite.
 - **Memory, stalls, and audit** — `outputs/memory-lab.jsonl`, `outputs/stall-lab.jsonl`, `outputs/vision-lab.jsonl`, `outputs/error-audit.jsonl`, and `outputs/modal-lab.jsonl` (`modal_comparison`, `modal_recovery`).
